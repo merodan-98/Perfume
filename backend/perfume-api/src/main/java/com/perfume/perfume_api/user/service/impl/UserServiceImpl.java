@@ -1,13 +1,14 @@
-package com.perfume.perfume_api.service.impl;
+package com.perfume.perfume_api.user.service.impl;
 
-import com.perfume.perfume_api.dto.user.UserResponse;
-import com.perfume.perfume_api.entity.User;
-import com.perfume.perfume_api.repository.UserRepository;
-import com.perfume.perfume_api.service.UserService;
+import com.perfume.perfume_api.user.dto.UserRequest;
+import com.perfume.perfume_api.user.dto.UserResponse;
+import com.perfume.perfume_api.user.entity.User;
+import com.perfume.perfume_api.user.repository.UserRepository;
+import com.perfume.perfume_api.user.service.UserService;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import com.perfume.perfume_api.exception.UserNotFoundException;
-import com.perfume.perfume_api.dto.user.UserRequest;
 
 import java.util.UUID;
 

@@ -1,11 +1,13 @@
-package com.perfume.perfume_api.controller;
+package com.perfume.perfume_api.user.controller;
 
-import com.perfume.perfume_api.dto.user.UserResponse;
-import com.perfume.perfume_api.service.UserService;
+import com.perfume.perfume_api.user.dto.UserRequest;
+import com.perfume.perfume_api.user.dto.UserResponse;
+import com.perfume.perfume_api.user.service.UserService;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import com.perfume.perfume_api.common.ApiResponse;
-import com.perfume.perfume_api.dto.user.UserRequest;
+
 import jakarta.validation.Valid;
 
 import java.util.UUID;

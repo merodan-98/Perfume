@@ -1,4 +1,4 @@
-package com.perfume.perfume_api.dto.user;
+package com.perfume.perfume_api.user.dto;
 
 import lombok.Builder;
 

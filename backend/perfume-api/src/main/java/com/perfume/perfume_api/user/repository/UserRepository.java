@@ -1,7 +1,8 @@
-package com.perfume.perfume_api.repository;
+package com.perfume.perfume_api.user.repository;
 
-import com.perfume.perfume_api.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.perfume.perfume_api.user.entity.User;
 
 import java.util.Optional;
 import java.util.UUID;

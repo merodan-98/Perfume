@@ -1,4 +1,4 @@
-package com.perfume.perfume_api.entity;
+package com.perfume.perfume_api.user.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
