@@ -41,3 +41,8 @@ firebase-service-account.json
 secrets/
 firebase-service-account.json
 *-firebase-adminsdk-*.json
+
+backend/perfume-api/src/main/resources/application.properties
+
+# Ignore local config
+src/main/resources/application.properties
