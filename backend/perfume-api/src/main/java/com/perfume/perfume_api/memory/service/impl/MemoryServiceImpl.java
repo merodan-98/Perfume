@@ -1,7 +1,10 @@
 package com.perfume.perfume_api.memory.service.impl;
 
+import com.perfume.perfume_api.exception.ResourceNotFoundException;
+import com.perfume.perfume_api.exception.UserNotFoundException;
 import com.perfume.perfume_api.memory.dto.MemoryRequest;
 import com.perfume.perfume_api.memory.dto.MemoryResponse;
+import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
 import com.perfume.perfume_api.memory.entity.Memory;
 import com.perfume.perfume_api.memory.repository.MemoryRepository;
 import com.perfume.perfume_api.memory.service.MemoryService;
@@ -13,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class MemoryServiceImpl implements MemoryService {
@@ -36,7 +40,7 @@ public class MemoryServiceImpl implements MemoryService {
     public MemoryResponse createMemory(MemoryRequest request) {
 
         User user = userRepository.findByFirebaseUid(request.getFirebaseUid())
-                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+                .orElseThrow(UserNotFoundException::new);
 
         Song song = songService.findOrCreate(
                 request.getProvider(),
@@ -69,13 +73,74 @@ public class MemoryServiceImpl implements MemoryService {
     public List<MemoryResponse> getMemories(String firebaseUid) {
 
         userRepository.findByFirebaseUid(firebaseUid)
-                .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
+                .orElseThrow(UserNotFoundException::new);
 
         return memoryRepository
                 .findAllByUserFirebaseUidOrderByCreatedAtDesc(firebaseUid)
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MemoryResponse getMemory(UUID id, String firebaseUid) {
+
+        userRepository.findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        Memory memory = memoryRepository
+                .findByIdAndUserFirebaseUid(id, firebaseUid)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("추억을 찾을 수 없습니다.")
+                );
+
+        return toResponse(memory);
+    }
+
+    @Override
+    @Transactional
+    public MemoryResponse updateMemory(
+            UUID id,
+            MemoryUpdateRequest request
+    ) {
+        userRepository.findByFirebaseUid(request.getFirebaseUid())
+                .orElseThrow(UserNotFoundException::new);
+
+        Memory memory = memoryRepository
+                .findByIdAndUserFirebaseUid(
+                        id,
+                        request.getFirebaseUid()
+                )
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("추억을 찾을 수 없습니다.")
+                );
+
+        memory.setMemo(request.getMemo());
+        memory.setPlaceName(request.getPlaceName());
+        memory.setAddress(request.getAddress());
+        memory.setLatitude(request.getLatitude());
+        memory.setLongitude(request.getLongitude());
+
+        Memory updatedMemory = memoryRepository.save(memory);
+
+        return toResponse(updatedMemory);
+    }
+
+    @Override
+    @Transactional
+    public void deleteMemory(UUID id, String firebaseUid) {
+
+        userRepository.findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        Memory memory = memoryRepository
+                .findByIdAndUserFirebaseUid(id, firebaseUid)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("추억을 찾을 수 없습니다.")
+                );
+
+        memoryRepository.delete(memory);
     }
 
     private MemoryResponse toResponse(Memory memory) {
