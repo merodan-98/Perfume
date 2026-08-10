@@ -1,31 +1,56 @@
 package com.perfume.perfume_api.config;
 
+import com.perfume.perfume_api.security.FirebaseAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 public class SecurityConfig {
+
+    private final FirebaseAuthenticationFilter firebaseAuthenticationFilter;
+
+    public SecurityConfig(
+            FirebaseAuthenticationFilter firebaseAuthenticationFilter
+    ) {
+        this.firebaseAuthenticationFilter = firebaseAuthenticationFilter;
+    }
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
-                // 개발 단계에서는 CSRF 비활성화
                 .csrf(csrf -> csrf.disable())
 
-                // 모든 요청 허용
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+
                 .authorizeHttpRequests(auth -> auth
+                        // Swagger / OpenAPI
+                        .requestMatchers(
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/v3/api-docs/**"
+                        ).permitAll()
+
+                        // Firebase 인증 필요
+                        .requestMatchers("/api/**").authenticated()
+
                         .anyRequest().permitAll()
                 )
 
-                // 기본 로그인 비활성화
                 .formLogin(form -> form.disable())
 
-                // HTTP Basic 로그인 비활성화
-                .httpBasic(httpBasic -> httpBasic.disable());
+                .httpBasic(httpBasic -> httpBasic.disable())
+
+                .addFilterBefore(
+                        firebaseAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class
+                );
 
         return http.build();
     }

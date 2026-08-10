@@ -37,9 +37,12 @@ public class MemoryServiceImpl implements MemoryService {
 
     @Override
     @Transactional
-    public MemoryResponse createMemory(MemoryRequest request) {
+    public MemoryResponse createMemory(
+            MemoryRequest request,
+            String firebaseUid
+    ) {
 
-        User user = userRepository.findByFirebaseUid(request.getFirebaseUid())
+        User user = userRepository.findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
 
         Song song = songService.findOrCreate(
@@ -70,7 +73,9 @@ public class MemoryServiceImpl implements MemoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<MemoryResponse> getMemories(String firebaseUid) {
+    public List<MemoryResponse> getMemories(
+            String firebaseUid
+    ) {
 
         userRepository.findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
@@ -84,7 +89,10 @@ public class MemoryServiceImpl implements MemoryService {
 
     @Override
     @Transactional(readOnly = true)
-    public MemoryResponse getMemory(UUID id, String firebaseUid) {
+    public MemoryResponse getMemory(
+            UUID id,
+            String firebaseUid
+    ) {
 
         userRepository.findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
@@ -92,7 +100,9 @@ public class MemoryServiceImpl implements MemoryService {
         Memory memory = memoryRepository
                 .findByIdAndUserFirebaseUid(id, firebaseUid)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("추억을 찾을 수 없습니다.")
+                        new ResourceNotFoundException(
+                                "추억을 찾을 수 없습니다."
+                        )
                 );
 
         return toResponse(memory);
@@ -102,18 +112,19 @@ public class MemoryServiceImpl implements MemoryService {
     @Transactional
     public MemoryResponse updateMemory(
             UUID id,
-            MemoryUpdateRequest request
+            MemoryUpdateRequest request,
+            String firebaseUid
     ) {
-        userRepository.findByFirebaseUid(request.getFirebaseUid())
+
+        userRepository.findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
 
         Memory memory = memoryRepository
-                .findByIdAndUserFirebaseUid(
-                        id,
-                        request.getFirebaseUid()
-                )
+                .findByIdAndUserFirebaseUid(id, firebaseUid)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("추억을 찾을 수 없습니다.")
+                        new ResourceNotFoundException(
+                                "추억을 찾을 수 없습니다."
+                        )
                 );
 
         memory.setMemo(request.getMemo());
@@ -129,7 +140,10 @@ public class MemoryServiceImpl implements MemoryService {
 
     @Override
     @Transactional
-    public void deleteMemory(UUID id, String firebaseUid) {
+    public void deleteMemory(
+            UUID id,
+            String firebaseUid
+    ) {
 
         userRepository.findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
@@ -137,7 +151,9 @@ public class MemoryServiceImpl implements MemoryService {
         Memory memory = memoryRepository
                 .findByIdAndUserFirebaseUid(id, firebaseUid)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("추억을 찾을 수 없습니다.")
+                        new ResourceNotFoundException(
+                                "추억을 찾을 수 없습니다."
+                        )
                 );
 
         memoryRepository.delete(memory);

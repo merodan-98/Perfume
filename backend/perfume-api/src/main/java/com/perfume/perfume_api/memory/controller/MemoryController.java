@@ -6,6 +6,7 @@ import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
 import com.perfume.perfume_api.memory.service.MemoryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,40 +25,70 @@ public class MemoryController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MemoryResponse createMemory(
-            @Valid @RequestBody MemoryRequest request
+            @Valid @RequestBody MemoryRequest request,
+            Authentication authentication
     ) {
-        return memoryService.createMemory(request);
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.createMemory(
+                request,
+                firebaseUid
+        );
     }
 
     @GetMapping
     public List<MemoryResponse> getMemories(
-            @RequestParam String firebaseUid
+            Authentication authentication
     ) {
+
+        String firebaseUid = authentication.getName();
+
         return memoryService.getMemories(firebaseUid);
     }
 
     @GetMapping("/{id}")
     public MemoryResponse getMemory(
             @PathVariable UUID id,
-            @RequestParam String firebaseUid
+            Authentication authentication
     ) {
-        return memoryService.getMemory(id, firebaseUid);
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.getMemory(
+                id,
+                firebaseUid
+        );
     }
 
     @PutMapping("/{id}")
     public MemoryResponse updateMemory(
             @PathVariable UUID id,
-            @Valid @RequestBody MemoryUpdateRequest request
+            @Valid @RequestBody MemoryUpdateRequest request,
+            Authentication authentication
     ) {
-        return memoryService.updateMemory(id, request);
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.updateMemory(
+                id,
+                request,
+                firebaseUid
+        );
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMemory(
             @PathVariable UUID id,
-            @RequestParam String firebaseUid
+            Authentication authentication
     ) {
-        memoryService.deleteMemory(id, firebaseUid);
+
+        String firebaseUid = authentication.getName();
+
+        memoryService.deleteMemory(
+                id,
+                firebaseUid
+        );
     }
 }

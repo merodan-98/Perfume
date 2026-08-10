@@ -31,7 +31,4 @@ public class MemoryUpdateRequest {
     @DecimalMin(value = "-180.0", message = "경도는 -180 이상이어야 합니다.")
     @DecimalMax(value = "180.0", message = "경도는 180 이하여야 합니다.")
     private Double longitude;
-
-    @NotBlank(message = "Firebase UID는 필수입니다.")
-    private String firebaseUid;
 }

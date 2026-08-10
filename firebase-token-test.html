@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Firebase Token Test</title>
+</head>
+<body>
+
+<h2>Perfume Firebase Token Test</h2>
+
+<input
+        id="email"
+        type="email"
+        placeholder="Firebase 테스트 이메일"
+/>
+
+<br><br>
+
+<input
+        id="password"
+        type="password"
+        placeholder="비밀번호"
+/>
+
+<br><br>
+
+<button id="loginButton">
+    로그인하고 ID Token 받기
+</button>
+
+<br><br>
+
+<textarea
+        id="token"
+        rows="15"
+        cols="100"
+        readonly
+        placeholder="Firebase ID Token이 여기에 표시됩니다."
+></textarea>
+
+<script type="module">
+
+    import { initializeApp }
+        from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+
+    import {
+        getAuth,
+        signInWithEmailAndPassword
+    } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDzNYbtWv1dKlzrbU6a-pSbBgczEVao540",
+        authDomain: "perfume-af2a7.firebaseapp.com",
+        projectId: "perfume-af2a7",
+        storageBucket: "perfume-af2a7.firebasestorage.app",
+        messagingSenderId: "110923343127",
+        appId: "1:110923343127:web:7043fb5fdf6468989a8352",
+        measurementId: "G-WJ7GN1VXHD"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    const loginButton = document.getElementById("loginButton");
+    const tokenTextArea = document.getElementById("token");
+
+    loginButton.addEventListener("click", async () => {
+
+        const email =
+            document.getElementById("email").value;
+
+        const password =
+            document.getElementById("password").value;
+
+        try {
+
+            const userCredential =
+                await signInWithEmailAndPassword(
+                    auth,
+                    email,
+                    password
+                );
+
+            const idToken =
+                await userCredential.user.getIdToken();
+
+            tokenTextArea.value = idToken;
+
+            console.log("Firebase UID:");
+            console.log(userCredential.user.uid);
+
+            console.log("Firebase ID Token:");
+            console.log(idToken);
+
+        } catch (error) {
+
+            console.error(error);
+
+            alert(
+                "로그인 실패: " +
+                error.message
+            );
+        }
+    });
+
+</script>
+
+</body>
+</html>

@@ -9,13 +9,28 @@ import java.util.UUID;
 
 public interface MemoryService {
 
-    MemoryResponse createMemory(MemoryRequest request);
+    MemoryResponse createMemory(
+            MemoryRequest request,
+            String firebaseUid
+    );
 
-    List<MemoryResponse> getMemories(String firebaseUid);
+    List<MemoryResponse> getMemories(
+            String firebaseUid
+    );
 
-    MemoryResponse getMemory(UUID id, String firebaseUid);
+    MemoryResponse getMemory(
+            UUID id,
+            String firebaseUid
+    );
 
-    MemoryResponse updateMemory(UUID id, MemoryUpdateRequest request);
+    MemoryResponse updateMemory(
+            UUID id,
+            MemoryUpdateRequest request,
+            String firebaseUid
+    );
 
-    void deleteMemory(UUID id, String firebaseUid);
+    void deleteMemory(
+            UUID id,
+            String firebaseUid
+    );
 }
