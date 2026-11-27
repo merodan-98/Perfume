@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 
 @Component
@@ -77,6 +78,19 @@ public class FirebaseAuthenticationFilter
 
             String firebaseUid = decodedToken.getUid();
 
+            // Firebase 실제 인증 시간 추출
+            Object authTimeClaim =
+                    decodedToken.getClaims().get("auth_time");
+
+            Instant authTime = null;
+
+            if (authTimeClaim instanceof Number number) {
+
+                authTime = Instant.ofEpochSecond(
+                        number.longValue()
+                );
+            }
+
             // 인증 객체 생성
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(
@@ -88,6 +102,11 @@ public class FirebaseAuthenticationFilter
                                     )
                             )
                     );
+
+            // Firebase 추가 인증 정보 저장
+            authentication.setDetails(
+                    new FirebaseAuthenticationDetails(authTime)
+            );
 
             // 새로운 SecurityContext 생성
             SecurityContext context =

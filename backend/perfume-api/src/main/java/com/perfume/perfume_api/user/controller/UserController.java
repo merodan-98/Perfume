@@ -5,6 +5,7 @@ import com.perfume.perfume_api.user.dto.UserResponse;
 import com.perfume.perfume_api.user.dto.UserUpdateRequest;
 import com.perfume.perfume_api.user.service.UserService;
 import com.perfume.perfume_api.common.ApiResponse;
+import com.perfume.perfume_api.security.RecentAuthenticationValidator;
 
 import jakarta.validation.Valid;
 
@@ -20,6 +21,9 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+
+    private final RecentAuthenticationValidator
+            recentAuthenticationValidator;
 
     // 내 정보 조회
     @GetMapping("/me")
@@ -70,6 +74,9 @@ public class UserController {
     public ResponseEntity<Void> deleteMe(
             Authentication authentication
     ) {
+
+        // 최근 5분 이내 인증 여부 확인
+        recentAuthenticationValidator.validate(authentication);
 
         String firebaseUid = authentication.getName();
 
