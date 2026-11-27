@@ -113,6 +113,36 @@ public class UserServiceImpl implements UserService {
         return toResponse(user);
     }
 
+    // 회원 탈퇴
+    @Override
+    @Transactional
+    public void deleteMe(String firebaseUid) {
+
+        User user = userRepository.findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        // Supabase 사용자 삭제
+        // ON DELETE CASCADE에 의해 추억도 자동 삭제
+        userRepository.delete(user);
+
+        // Firebase 계정 삭제 전 DB 삭제 쿼리 실행
+        userRepository.flush();
+
+        try {
+
+            // Firebase Authentication 계정 삭제
+            FirebaseAuth.getInstance().deleteUser(firebaseUid);
+
+        } catch (FirebaseAuthException e) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Firebase 계정 삭제에 실패했습니다.",
+                    e
+            );
+        }
+    }
+
     // Entity -> DTO 변환
     private UserResponse toResponse(User user) {
 

@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -62,5 +63,18 @@ public class UserController {
                 "회원정보 수정 성공",
                 userService.updateMe(request, firebaseUid)
         );
+    }
+
+    // 회원 탈퇴
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteMe(
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        userService.deleteMe(firebaseUid);
+
+        return ResponseEntity.noContent().build();
     }
 }
