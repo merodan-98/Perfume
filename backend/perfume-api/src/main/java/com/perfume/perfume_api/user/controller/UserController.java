@@ -2,6 +2,7 @@ package com.perfume.perfume_api.user.controller;
 
 import com.perfume.perfume_api.user.dto.UserRequest;
 import com.perfume.perfume_api.user.dto.UserResponse;
+import com.perfume.perfume_api.user.dto.UserUpdateRequest;
 import com.perfume.perfume_api.user.service.UserService;
 import com.perfume.perfume_api.common.ApiResponse;
 
@@ -45,6 +46,21 @@ public class UserController {
         return ApiResponse.success(
                 "사용자 정보 연동 성공",
                 userService.createOrGetUser(request, firebaseUid)
+        );
+    }
+
+    // 내 정보 수정
+    @PatchMapping("/me")
+    public ApiResponse<UserResponse> updateMe(
+            @RequestBody @Valid UserUpdateRequest request,
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        return ApiResponse.success(
+                "회원정보 수정 성공",
+                userService.updateMe(request, firebaseUid)
         );
     }
 }

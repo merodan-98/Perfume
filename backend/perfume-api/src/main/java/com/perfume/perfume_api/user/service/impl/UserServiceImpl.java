@@ -6,6 +6,7 @@ import com.google.firebase.auth.UserRecord;
 
 import com.perfume.perfume_api.user.dto.UserRequest;
 import com.perfume.perfume_api.user.dto.UserResponse;
+import com.perfume.perfume_api.user.dto.UserUpdateRequest;
 import com.perfume.perfume_api.user.entity.User;
 import com.perfume.perfume_api.user.repository.UserRepository;
 import com.perfume.perfume_api.user.service.UserService;
@@ -45,7 +46,6 @@ public class UserServiceImpl implements UserService {
             String firebaseUid
     ) {
 
-        // 1. 기존 사용자 확인
         Optional<User> existingUser =
                 userRepository.findByFirebaseUid(firebaseUid);
 
@@ -53,7 +53,6 @@ public class UserServiceImpl implements UserService {
             return toResponse(existingUser.get());
         }
 
-        // 2. Firebase 사용자 정보 조회
         UserRecord firebaseUser;
 
         try {
@@ -69,7 +68,6 @@ public class UserServiceImpl implements UserService {
             );
         }
 
-        // 3. Firebase 이메일 확인
         String email = firebaseUser.getEmail();
 
         if (email == null || email.isBlank()) {
@@ -80,7 +78,6 @@ public class UserServiceImpl implements UserService {
             );
         }
 
-        // 4. 이메일 중복 확인
         if (userRepository.existsByEmail(email)) {
 
             throw new ResponseStatusException(
@@ -89,17 +86,31 @@ public class UserServiceImpl implements UserService {
             );
         }
 
-        // 5. 신규 사용자 생성
         User user = User.builder()
                 .firebaseUid(firebaseUid)
                 .email(email)
                 .nickname(request.nickname())
                 .build();
 
-        // 6. Supabase 저장
         User saved = userRepository.save(user);
 
         return toResponse(saved);
+    }
+
+    // 내 정보 수정
+    @Override
+    @Transactional
+    public UserResponse updateMe(
+            UserUpdateRequest request,
+            String firebaseUid
+    ) {
+
+        User user = userRepository.findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        user.setNickname(request.nickname().strip());
+
+        return toResponse(user);
     }
 
     // Entity -> DTO 변환

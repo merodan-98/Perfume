@@ -2,6 +2,7 @@ package com.perfume.perfume_api.user.service;
 
 import com.perfume.perfume_api.user.dto.UserRequest;
 import com.perfume.perfume_api.user.dto.UserResponse;
+import com.perfume.perfume_api.user.dto.UserUpdateRequest;
 
 public interface UserService {
 
@@ -9,6 +10,11 @@ public interface UserService {
 
     UserResponse createOrGetUser(
             UserRequest request,
+            String firebaseUid
+    );
+
+    UserResponse updateMe(
+            UserUpdateRequest request,
             String firebaseUid
     );
 
