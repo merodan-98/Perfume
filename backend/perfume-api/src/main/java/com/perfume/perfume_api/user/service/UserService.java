@@ -1,14 +1,15 @@
 package com.perfume.perfume_api.user.service;
 
-import java.util.UUID;
-
 import com.perfume.perfume_api.user.dto.UserRequest;
 import com.perfume.perfume_api.user.dto.UserResponse;
 
 public interface UserService {
 
-    UserResponse getUser(UUID id);
+    UserResponse getMe(String firebaseUid);
 
-    UserResponse createUser(UserRequest request);
+    UserResponse createOrGetUser(
+            UserRequest request,
+            String firebaseUid
+    );
 
 }

@@ -3,14 +3,14 @@ package com.perfume.perfume_api.user.controller;
 import com.perfume.perfume_api.user.dto.UserRequest;
 import com.perfume.perfume_api.user.dto.UserResponse;
 import com.perfume.perfume_api.user.service.UserService;
-
-import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.*;
 import com.perfume.perfume_api.common.ApiResponse;
 
 import jakarta.validation.Valid;
 
-import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/users")
@@ -19,25 +19,32 @@ public class UserController {
 
     private final UserService userService;
 
-    @GetMapping("/{id}")
-public ApiResponse<UserResponse> getUser(@PathVariable UUID id) {
+    // 내 정보 조회
+    @GetMapping("/me")
+    public ApiResponse<UserResponse> getMe(
+            Authentication authentication
+    ) {
 
-    return ApiResponse.success(
-            "회원 조회 성공",
-            userService.getUser(id)
-    );
+        String firebaseUid = authentication.getName();
 
-}
-@PostMapping
-public ApiResponse<UserResponse> createUser(
-        @RequestBody @Valid UserRequest request
-) {
+        return ApiResponse.success(
+                "회원 조회 성공",
+                userService.getMe(firebaseUid)
+        );
+    }
 
-    return ApiResponse.success(
-            "회원가입 성공",
-            userService.createUser(request)
-    );
+    // 신규 사용자 등록 또는 기존 사용자 반환
+    @PostMapping
+    public ApiResponse<UserResponse> createOrGetUser(
+            @RequestBody @Valid UserRequest request,
+            Authentication authentication
+    ) {
 
-}
+        String firebaseUid = authentication.getName();
 
+        return ApiResponse.success(
+                "사용자 정보 연동 성공",
+                userService.createOrGetUser(request, firebaseUid)
+        );
+    }
 }
