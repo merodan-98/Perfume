@@ -10,6 +10,12 @@ import com.perfume.perfume_api.user.dto.UserUpdateRequest;
 import com.perfume.perfume_api.user.entity.User;
 import com.perfume.perfume_api.user.repository.UserRepository;
 import com.perfume.perfume_api.user.service.UserService;
+
+import com.perfume.perfume_api.user.deletion.entity.AccountDeletionJob;
+import com.perfume.perfume_api.user.deletion.enums.AccountDeletionStatus;
+import com.perfume.perfume_api.user.deletion.service.AccountDeletionTransactionService;
+import com.perfume.perfume_api.user.deletion.service.AccountDeletionProcessor;
+
 import com.perfume.perfume_api.exception.UserNotFoundException;
 
 import lombok.RequiredArgsConstructor;
@@ -20,12 +26,19 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+
+    private final AccountDeletionTransactionService
+            accountDeletionTransactionService;
+
+    private final AccountDeletionProcessor
+            accountDeletionProcessor;
 
     // 내 정보 조회
     @Override
@@ -56,6 +69,7 @@ public class UserServiceImpl implements UserService {
         UserRecord firebaseUser;
 
         try {
+
             firebaseUser = FirebaseAuth.getInstance()
                     .getUser(firebaseUid);
 
@@ -115,32 +129,56 @@ public class UserServiceImpl implements UserService {
 
     // 회원 탈퇴
     @Override
-    @Transactional
-    public void deleteMe(String firebaseUid) {
+    public boolean deleteMe(String firebaseUid) {
 
-        User user = userRepository.findByFirebaseUid(firebaseUid)
-                .orElseThrow(UserNotFoundException::new);
+        // 회원 탈퇴 작업 등록 및 DB 커밋
+        UUID jobId = accountDeletionTransactionService
+                .createJob(firebaseUid);
 
-        // Supabase 사용자 삭제
-        // ON DELETE CASCADE에 의해 추억도 자동 삭제
-        userRepository.delete(user);
+        // 회원 탈퇴 작업 실행
+        boolean completed =
+                accountDeletionProcessor.process(jobId);
 
-        // Firebase 계정 삭제 전 DB 삭제 쿼리 실행
-        userRepository.flush();
+        if (completed) {
+            return true;
+        }
+
+        // 실제 DB에 저장된 작업 상태 확인
+        AccountDeletionJob job;
 
         try {
 
-            // Firebase Authentication 계정 삭제
-            FirebaseAuth.getInstance().deleteUser(firebaseUid);
+            job = accountDeletionTransactionService
+                    .getJob(jobId);
 
-        } catch (FirebaseAuthException e) {
+        } catch (RuntimeException e) {
 
             throw new ResponseStatusException(
                     HttpStatus.SERVICE_UNAVAILABLE,
-                    "Firebase 계정 삭제에 실패했습니다.",
+                    "회원 탈퇴 작업 상태를 확인할 수 없습니다.",
                     e
             );
         }
+
+        // 다른 요청 또는 Scheduler에서 이미 완료한 경우
+        if (job.getStatus() ==
+                AccountDeletionStatus.COMPLETED) {
+
+            return true;
+        }
+
+        // 최대 재시도 횟수 소진 또는 재시도 불가능
+        if (job.getNextRetryAt() == null) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "회원 탈퇴를 완료하지 못했습니다. " +
+                    "관리자에게 문의해 주세요."
+            );
+        }
+
+        // 재시도 예정 상태
+        return false;
     }
 
     // Entity -> DTO 변환

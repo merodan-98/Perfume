@@ -80,8 +80,14 @@ public class UserController {
 
         String firebaseUid = authentication.getName();
 
-        userService.deleteMe(firebaseUid);
+        boolean completed = userService.deleteMe(firebaseUid);
 
-        return ResponseEntity.noContent().build();
+        // 회원 탈퇴 완료
+        if (completed) {
+            return ResponseEntity.noContent().build();
+        }
+
+        // 회원 탈퇴 작업 접수, 처리 미완료
+        return ResponseEntity.accepted().build();
     }
 }

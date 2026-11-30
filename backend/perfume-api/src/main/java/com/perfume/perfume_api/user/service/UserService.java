@@ -18,6 +18,5 @@ public interface UserService {
             String firebaseUid
     );
 
-    void deleteMe(String firebaseUid);
-
+    boolean deleteMe(String firebaseUid);
 }
