@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Entity
@@ -29,18 +30,28 @@ public class Memory {
     @JoinColumn(name = "song_id", nullable = false)
     private Song song;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String memo;
 
-    @Column(name = "place_name", length = 255)
+    @Column(name = "place_name", nullable = false, length = 255)
     private String placeName;
 
     @Column(columnDefinition = "TEXT")
     private String address;
 
+    @Column(nullable = false)
     private Double latitude;
 
+    @Column(nullable = false)
     private Double longitude;
+
+    // 실제 추억 날짜
+    @Column(name = "visited_at", nullable = false)
+    private OffsetDateTime visitedAt;
+
+    // 즐겨찾기 여부
+    @Column(name = "is_favorite", nullable = false)
+    private boolean favorite;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

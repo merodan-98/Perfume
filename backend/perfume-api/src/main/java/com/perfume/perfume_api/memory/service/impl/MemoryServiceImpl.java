@@ -35,6 +35,7 @@ public class MemoryServiceImpl implements MemoryService {
         this.songService = songService;
     }
 
+    // 추억 등록
     @Override
     @Transactional
     public MemoryResponse createMemory(
@@ -64,6 +65,7 @@ public class MemoryServiceImpl implements MemoryService {
                 .address(request.getAddress())
                 .latitude(request.getLatitude())
                 .longitude(request.getLongitude())
+                .visitedAt(request.getVisitedAt())
                 .build();
 
         Memory savedMemory = memoryRepository.save(memory);
@@ -71,6 +73,7 @@ public class MemoryServiceImpl implements MemoryService {
         return toResponse(savedMemory);
     }
 
+    // 추억 목록 조회
     @Override
     @Transactional(readOnly = true)
     public List<MemoryResponse> getMemories(
@@ -87,6 +90,7 @@ public class MemoryServiceImpl implements MemoryService {
                 .toList();
     }
 
+    // 추억 상세 조회
     @Override
     @Transactional(readOnly = true)
     public MemoryResponse getMemory(
@@ -108,6 +112,7 @@ public class MemoryServiceImpl implements MemoryService {
         return toResponse(memory);
     }
 
+    // 추억 수정
     @Override
     @Transactional
     public MemoryResponse updateMemory(
@@ -132,12 +137,38 @@ public class MemoryServiceImpl implements MemoryService {
         memory.setAddress(request.getAddress());
         memory.setLatitude(request.getLatitude());
         memory.setLongitude(request.getLongitude());
+        memory.setVisitedAt(request.getVisitedAt());
 
-        Memory updatedMemory = memoryRepository.save(memory);
+        memoryRepository.flush();
 
-        return toResponse(updatedMemory);
+        return toResponse(memory);
     }
 
+    // 즐겨찾기 등록 및 해제
+    @Override
+    @Transactional
+    public MemoryResponse updateFavorite(
+            UUID id,
+            boolean favorite,
+            String firebaseUid
+    ) {
+
+        Memory memory = memoryRepository
+                .findByIdAndUserFirebaseUid(id, firebaseUid)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "추억을 찾을 수 없습니다."
+                        )
+                );
+
+        memory.setFavorite(favorite);
+
+        memoryRepository.flush();
+
+        return toResponse(memory);
+    }
+
+    // 추억 삭제
     @Override
     @Transactional
     public void deleteMemory(
@@ -159,6 +190,7 @@ public class MemoryServiceImpl implements MemoryService {
         memoryRepository.delete(memory);
     }
 
+    // Entity -> DTO 변환
     private MemoryResponse toResponse(Memory memory) {
 
         Song song = memory.getSong();
@@ -178,7 +210,10 @@ public class MemoryServiceImpl implements MemoryService {
                 .address(memory.getAddress())
                 .latitude(memory.getLatitude())
                 .longitude(memory.getLongitude())
+                .visitedAt(memory.getVisitedAt())
+                .favorite(memory.isFavorite())
                 .createdAt(memory.getCreatedAt())
+                .updatedAt(memory.getUpdatedAt())
                 .build();
     }
 }

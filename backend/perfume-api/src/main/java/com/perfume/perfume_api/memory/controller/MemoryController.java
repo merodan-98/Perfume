@@ -1,5 +1,6 @@
 package com.perfume.perfume_api.memory.controller;
 
+import com.perfume.perfume_api.memory.dto.MemoryFavoriteRequest;
 import com.perfume.perfume_api.memory.dto.MemoryRequest;
 import com.perfume.perfume_api.memory.dto.MemoryResponse;
 import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
@@ -73,6 +74,22 @@ public class MemoryController {
         return memoryService.updateMemory(
                 id,
                 request,
+                firebaseUid
+        );
+    }
+
+    @PatchMapping("/{id}/favorite")
+    public MemoryResponse updateFavorite(
+            @PathVariable UUID id,
+            @Valid @RequestBody MemoryFavoriteRequest request,
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.updateFavorite(
+                id,
+                request.favorite(),
                 firebaseUid
         );
     }

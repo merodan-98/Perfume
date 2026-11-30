@@ -29,6 +29,12 @@ public interface MemoryService {
             String firebaseUid
     );
 
+    MemoryResponse updateFavorite(
+            UUID id,
+            boolean favorite,
+            String firebaseUid
+    );
+
     void deleteMemory(
             UUID id,
             String firebaseUid

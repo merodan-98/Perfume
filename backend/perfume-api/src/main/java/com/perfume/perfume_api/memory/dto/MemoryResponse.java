@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 @Getter
@@ -39,5 +40,11 @@ public class MemoryResponse {
 
     private Double longitude;
 
+    private OffsetDateTime visitedAt;
+
+    private boolean favorite;
+
     private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
 }
