@@ -2,32 +2,59 @@ package com.perfume.perfume_api.memory.service.impl;
 
 import com.perfume.perfume_api.exception.ResourceNotFoundException;
 import com.perfume.perfume_api.exception.UserNotFoundException;
+
 import com.perfume.perfume_api.memory.dto.MemoryRequest;
 import com.perfume.perfume_api.memory.dto.MemoryResponse;
 import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
+import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
+import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
+
 import com.perfume.perfume_api.memory.entity.Memory;
 import com.perfume.perfume_api.memory.entity.MemoryPhoto;
 import com.perfume.perfume_api.memory.repository.MemoryPhotoRepository;
 import com.perfume.perfume_api.memory.repository.MemoryRepository;
 import com.perfume.perfume_api.memory.service.MemoryService;
+
 import com.perfume.perfume_api.song.entity.Song;
 import com.perfume.perfume_api.song.service.SongService;
+
 import com.perfume.perfume_api.storage.service.StorageDeletionService;
+
 import com.perfume.perfume_api.user.entity.User;
 import com.perfume.perfume_api.user.repository.UserRepository;
 import com.perfume.perfume_api.user.deletion.repository.AccountDeletionJobRepository;
+
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class MemoryServiceImpl implements MemoryService {
+
+    private static final ZoneId SEARCH_ZONE =
+            ZoneId.of("Asia/Seoul");
 
     private final MemoryRepository memoryRepository;
 
@@ -99,24 +126,40 @@ public class MemoryServiceImpl implements MemoryService {
         return toResponse(savedMemory);
     }
 
-    // 사용자별 추억 목록 조회
+    // 추억 목록 검색 및 페이지네이션
     @Override
     @Transactional(readOnly = true)
-    public List<MemoryResponse> getMemories(
+    public MemoryPageResponse getMemories(
+            MemorySearchRequest request,
             String firebaseUid
     ) {
 
-        userRepository
+        User user = userRepository
                 .findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
 
-        return memoryRepository
-                .findAllByUserFirebaseUidOrderByCreatedAtDesc(
-                        firebaseUid
-                )
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        validateSearchRequest(request);
+
+        Sort sort = createSort(request.getSort());
+
+        Pageable pageable = PageRequest.of(
+                request.getPage(),
+                request.getSize(),
+                sort
+        );
+
+        Specification<Memory> specification =
+                createSearchSpecification(
+                        request,
+                        user.getId()
+                );
+
+        Page<MemoryResponse> memoryPage =
+                memoryRepository
+                        .findAll(specification, pageable)
+                        .map(this::toResponse);
+
+        return MemoryPageResponse.from(memoryPage);
     }
 
     // 추억 상세 조회
@@ -257,6 +300,269 @@ public class MemoryServiceImpl implements MemoryService {
         // 추억 Entity 삭제
         memoryRepository.delete(memory);
         memoryRepository.flush();
+    }
+
+    // 검색 조건 검증
+    private void validateSearchRequest(
+            MemorySearchRequest request
+    ) {
+
+        if (request.getStartDate() != null
+                && request.getEndDate() != null
+                && request.getStartDate()
+                        .isAfter(request.getEndDate())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "시작 날짜는 종료 날짜보다 늦을 수 없습니다."
+            );
+        }
+
+        // JPA offset 범위 초과 방지
+        long offset =
+                (long) request.getPage() * request.getSize();
+
+        if (offset > Integer.MAX_VALUE) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "조회 가능한 페이지 범위를 초과했습니다."
+            );
+        }
+
+        // 날짜 변환 범위 검증
+        if ((request.getStartDate() != null
+                && (request.getStartDate().getYear() < 1
+                || request.getStartDate().getYear() > 9999))
+                || (request.getEndDate() != null
+                && (request.getEndDate().getYear() < 1
+                || request.getEndDate().getYear() > 9999))) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "지원하지 않는 날짜 범위입니다."
+            );
+        }
+    }
+
+    // 정렬 기준 생성
+    private Sort createSort(String sort) {
+
+        String sortValue = sort == null
+                ? "visitedDesc"
+                : sort;
+
+        return switch (sortValue) {
+
+            case "visitedDesc" -> Sort.by(
+                    Sort.Direction.DESC,
+                    "visitedAt",
+                    "id"
+            );
+
+            case "visitedAsc" -> Sort.by(
+                    Sort.Direction.ASC,
+                    "visitedAt",
+                    "id"
+            );
+
+            case "createdDesc" -> Sort.by(
+                    Sort.Direction.DESC,
+                    "createdAt",
+                    "id"
+            );
+
+            case "createdAsc" -> Sort.by(
+                    Sort.Direction.ASC,
+                    "createdAt",
+                    "id"
+            );
+
+            default -> throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "지원하지 않는 정렬 방식입니다."
+            );
+        };
+    }
+
+    // 동적 검색 조건 생성
+    private Specification<Memory> createSearchSpecification(
+            MemorySearchRequest request,
+            UUID userId
+    ) {
+
+        return (root, query, cb) -> {
+
+            List<Predicate> predicates =
+                    new ArrayList<>();
+
+            // 사용자 소유권 조건 (항상 적용)
+            predicates.add(
+                    cb.equal(
+                            root.get("user").get("id"),
+                            userId
+                    )
+            );
+
+            // 실제 데이터 조회 시 음악 정보 함께 조회
+            // COUNT 쿼리에서는 fetch join 제외
+            if (query != null
+                    && Memory.class.equals(
+                            query.getResultType()
+                    )) {
+
+                root.fetch("song", JoinType.INNER);
+            }
+
+            // 키워드 검색
+            if (request.getKeyword() != null
+                    && !request.getKeyword().isBlank()) {
+
+                String keyword = createLikePattern(
+                        request.getKeyword()
+                );
+
+                Join<Memory, Song> song =
+                        root.join("song", JoinType.INNER);
+
+                Predicate keywordPredicate = cb.or(
+
+                        cb.like(
+                                cb.lower(song.get("title")),
+                                keyword,
+                                '\\'
+                        ),
+
+                        cb.like(
+                                cb.lower(song.get("artist")),
+                                keyword,
+                                '\\'
+                        ),
+
+                        cb.like(
+                                cb.lower(song.get("album")),
+                                keyword,
+                                '\\'
+                        ),
+
+                        cb.like(
+                                cb.lower(root.get("placeName")),
+                                keyword,
+                                '\\'
+                        ),
+
+                        cb.like(
+                                cb.lower(root.get("address")),
+                                keyword,
+                                '\\'
+                        ),
+
+                        cb.like(
+                                cb.lower(root.get("memo")),
+                                keyword,
+                                '\\'
+                        )
+                );
+
+                predicates.add(keywordPredicate);
+            }
+
+            // 방문 시작 날짜
+            if (request.getStartDate() != null) {
+
+                OffsetDateTime startDateTime =
+                        request.getStartDate()
+                                .atStartOfDay(SEARCH_ZONE)
+                                .toOffsetDateTime();
+
+                predicates.add(
+                        cb.greaterThanOrEqualTo(
+                                root.<OffsetDateTime>get(
+                                        "visitedAt"
+                                ),
+                                startDateTime
+                        )
+                );
+            }
+
+            // 방문 종료 날짜
+            if (request.getEndDate() != null) {
+
+                OffsetDateTime endExclusive =
+                        request.getEndDate()
+                                .plusDays(1)
+                                .atStartOfDay(SEARCH_ZONE)
+                                .toOffsetDateTime();
+
+                predicates.add(
+                        cb.lessThan(
+                                root.<OffsetDateTime>get(
+                                        "visitedAt"
+                                ),
+                                endExclusive
+                        )
+                );
+            }
+
+            // 즐겨찾기 필터
+            if (request.getFavorite() != null) {
+
+                predicates.add(
+                        cb.equal(
+                                root.get("favorite"),
+                                request.getFavorite()
+                        )
+                );
+            }
+
+            // 사진 존재 여부 필터
+            if (request.getHasPhoto() != null) {
+
+                Subquery<Integer> photoSubquery =
+                        query.subquery(Integer.class);
+
+                Root<MemoryPhoto> photoRoot =
+                        photoSubquery.from(
+                                MemoryPhoto.class
+                        );
+
+                photoSubquery
+                        .select(cb.literal(1))
+                        .where(
+                                cb.equal(
+                                        photoRoot.get("memory")
+                                                .get("id"),
+                                        root.get("id")
+                                )
+                        );
+
+                Predicate photoExists =
+                        cb.exists(photoSubquery);
+
+                predicates.add(
+                        request.getHasPhoto()
+                                ? photoExists
+                                : cb.not(photoExists)
+                );
+            }
+
+            return cb.and(
+                    predicates.toArray(Predicate[]::new)
+            );
+        };
+    }
+
+    // LIKE 검색어 생성 및 특수문자 이스케이프
+    private String createLikePattern(String keyword) {
+
+        String escapedKeyword = keyword
+                .strip()
+                .toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+
+        return "%" + escapedKeyword + "%";
     }
 
     // 사용자 잠금 및 탈퇴 여부 확인

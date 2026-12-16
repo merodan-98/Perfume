@@ -3,8 +3,9 @@ package com.perfume.perfume_api.memory.service;
 import com.perfume.perfume_api.memory.dto.MemoryRequest;
 import com.perfume.perfume_api.memory.dto.MemoryResponse;
 import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
+import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
+import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 
-import java.util.List;
 import java.util.UUID;
 
 public interface MemoryService {
@@ -14,7 +15,8 @@ public interface MemoryService {
             String firebaseUid
     );
 
-    List<MemoryResponse> getMemories(
+    MemoryPageResponse getMemories(
+            MemorySearchRequest request,
             String firebaseUid
     );
 

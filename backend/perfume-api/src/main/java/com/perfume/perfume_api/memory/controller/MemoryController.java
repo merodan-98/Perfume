@@ -4,13 +4,18 @@ import com.perfume.perfume_api.memory.dto.MemoryFavoriteRequest;
 import com.perfume.perfume_api.memory.dto.MemoryRequest;
 import com.perfume.perfume_api.memory.dto.MemoryResponse;
 import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
+import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
+import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.service.MemoryService;
+
 import jakarta.validation.Valid;
+
+import org.springdoc.core.annotations.ParameterObject;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -23,6 +28,7 @@ public class MemoryController {
         this.memoryService = memoryService;
     }
 
+    // 추억 생성
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public MemoryResponse createMemory(
@@ -38,16 +44,24 @@ public class MemoryController {
         );
     }
 
+    // 추억 목록 검색 및 페이지네이션
     @GetMapping
-    public List<MemoryResponse> getMemories(
+    public MemoryPageResponse getMemories(
+            @Valid
+            @ParameterObject
+            @ModelAttribute MemorySearchRequest request,
             Authentication authentication
     ) {
 
         String firebaseUid = authentication.getName();
 
-        return memoryService.getMemories(firebaseUid);
+        return memoryService.getMemories(
+                request,
+                firebaseUid
+        );
     }
 
+    // 추억 상세 조회
     @GetMapping("/{id}")
     public MemoryResponse getMemory(
             @PathVariable UUID id,
@@ -62,6 +76,7 @@ public class MemoryController {
         );
     }
 
+    // 추억 수정
     @PutMapping("/{id}")
     public MemoryResponse updateMemory(
             @PathVariable UUID id,
@@ -78,6 +93,7 @@ public class MemoryController {
         );
     }
 
+    // 즐겨찾기 변경
     @PatchMapping("/{id}/favorite")
     public MemoryResponse updateFavorite(
             @PathVariable UUID id,
@@ -94,6 +110,7 @@ public class MemoryController {
         );
     }
 
+    // 추억 삭제
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteMemory(
