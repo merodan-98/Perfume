@@ -24,7 +24,7 @@ public interface UserRepository extends JpaRepository<User, UUID> {
 
     boolean existsByEmail(String email);
 
-    // 회원 탈퇴 작업 생성 시 사용자 잠금
+    // Firebase UID 기준 사용자 잠금
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT u
@@ -33,5 +33,16 @@ public interface UserRepository extends JpaRepository<User, UUID> {
             """)
     Optional<User> findByFirebaseUidForUpdate(
             @Param("firebaseUid") String firebaseUid
+    );
+
+    // 회원 UUID 기준 사용자 잠금
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT u
+            FROM User u
+            WHERE u.id = :id
+            """)
+    Optional<User> findByIdForUpdate(
+            @Param("id") UUID id
     );
 }

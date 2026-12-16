@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -132,6 +134,31 @@ public class GlobalExceptionHandler {
 
         return ApiResponse.fail(
                 e.getParameterName() + " 파라미터는 필수입니다."
+        );
+    }
+
+    // 파일 업로드 용량 초과
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(
+            MaxUploadSizeExceededException e
+    ) {
+
+        return ResponseEntity
+                .status(413)
+                .body(ApiResponse.fail(
+                        "파일 업로드 허용 용량을 초과했습니다."
+                ));
+    }
+
+    // 필수 Multipart 요청 데이터 누락
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ApiResponse<Void> handleMissingRequestPart(
+            MissingServletRequestPartException e
+    ) {
+
+        return ApiResponse.fail(
+                e.getRequestPartName() + " 파라미터는 필수입니다."
         );
     }
 

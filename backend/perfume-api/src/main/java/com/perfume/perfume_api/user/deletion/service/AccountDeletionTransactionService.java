@@ -12,6 +12,10 @@ import com.perfume.perfume_api.user.entity.User;
 import com.perfume.perfume_api.user.repository.UserRepository;
 import com.perfume.perfume_api.exception.UserNotFoundException;
 
+import com.perfume.perfume_api.memory.repository.MemoryPhotoRepository;
+import com.perfume.perfume_api.storage.SupabaseStorageService;
+import com.perfume.perfume_api.storage.service.StorageDeletionService;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -21,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -38,6 +43,12 @@ public class AccountDeletionTransactionService {
             accountDeletionJobRepository;
 
     private final UserRepository userRepository;
+
+    private final MemoryPhotoRepository memoryPhotoRepository;
+
+    private final SupabaseStorageService storageService;
+
+    private final StorageDeletionService storageDeletionService;
 
     // 회원 탈퇴 작업 등록
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -130,13 +141,54 @@ public class AccountDeletionTransactionService {
             job.setFirebaseDeleted(true);
         }
 
-        // Supabase 사용자 및 추억 삭제
-        userRepository.findById(job.getUserId())
-                .ifPresent(user -> {
+        // 탈퇴 대상 회원 조회 및 잠금
+        Optional<User> optionalUser =
+                userRepository.findByFirebaseUidForUpdate(
+                        job.getFirebaseUid()
+                );
 
-                    userRepository.delete(user);
-                    userRepository.flush();
-                });
+        // 탈퇴 회원의 ID 일치 여부 확인
+        if (optionalUser.isPresent()
+                && !optionalUser.get().getId()
+                        .equals(job.getUserId())) {
+
+            throw new IllegalStateException(
+                    "탈퇴 대상 회원 정보가 일치하지 않습니다."
+            );
+        }
+
+        // 이전에 등록된 미처리 Storage 삭제 작업 전체 처리
+        storageDeletionService.deletePendingFilesByUser(
+                job.getUserId()
+        );
+
+        // 아직 발견되지 않은 고아 사진 전체 삭제
+        storageDeletionService.deleteOrphanFilesByUser(
+                job.getUserId()
+        );
+
+        if (optionalUser.isPresent()) {
+
+            User user = optionalUser.get();
+
+            // 탈퇴 회원의 전체 사진 저장 경로 조회
+            List<String> objectPaths =
+                    memoryPhotoRepository
+                            .findObjectPathsByUserId(
+                                    user.getId()
+                            );
+
+            // Supabase Storage 실제 사진 파일 삭제
+            for (String objectPath : objectPaths) {
+
+                storageService.delete(objectPath);
+            }
+
+            // Supabase 회원 삭제
+            // 추억 및 사진 정보는 ON DELETE CASCADE로 삭제
+            userRepository.delete(user);
+            userRepository.flush();
+        }
 
         // 작업 완료
         job.setStatus(AccountDeletionStatus.COMPLETED);
@@ -193,8 +245,8 @@ public class AccountDeletionTransactionService {
             );
 
             log.warn(
-                    "회원 탈퇴 실패 및 재시도 예약. " +
-                    "jobId={}, failureCount={}, nextRetryAt={}",
+                    "회원 탈퇴 실패 및 재시도 예약. "
+                            + "jobId={}, failureCount={}, nextRetryAt={}",
                     job.getId(),
                     failureCount,
                     job.getNextRetryAt()
@@ -205,8 +257,8 @@ public class AccountDeletionTransactionService {
             job.setNextRetryAt(null);
 
             log.error(
-                    "회원 탈퇴 최대 재시도 횟수 소진. " +
-                    "jobId={}, failureCount={}",
+                    "회원 탈퇴 최대 재시도 횟수 소진. "
+                            + "jobId={}, failureCount={}",
                     job.getId(),
                     failureCount
             );
