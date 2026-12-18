@@ -300,14 +300,12 @@ public class MemoryServiceImpl implements MemoryService {
         YearMonth yearMonth =
                 YearMonth.of(year, month);
 
-        // 해당 월의 시작 날짜
         OffsetDateTime startDate =
                 yearMonth
                         .atDay(1)
                         .atStartOfDay(SEARCH_ZONE)
                         .toOffsetDateTime();
 
-        // 다음 달의 시작 날짜
         OffsetDateTime endDate =
                 yearMonth
                         .plusMonths(1)
@@ -347,7 +345,6 @@ public class MemoryServiceImpl implements MemoryService {
                 .findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
 
-        // 지도 영역 좌표 검증
         validateCoordinates(south, west);
         validateCoordinates(north, east);
 
@@ -359,7 +356,6 @@ public class MemoryServiceImpl implements MemoryService {
             );
         }
 
-        // 최대 조회 개수 검증
         validateLimit(limit, MAX_MAP_LIMIT);
 
         return memoryRepository
@@ -391,10 +387,8 @@ public class MemoryServiceImpl implements MemoryService {
                 .findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
 
-        // 중심 좌표 검증
         validateCoordinates(latitude, longitude);
 
-        // 검색 반경 검증
         if (!Double.isFinite(radiusMeters)
                 || radiusMeters <= 0
                 || radiusMeters > MAX_RADIUS_METERS) {
@@ -405,7 +399,6 @@ public class MemoryServiceImpl implements MemoryService {
             );
         }
 
-        // 최대 조회 개수 검증
         validateLimit(limit, MAX_NEARBY_LIMIT);
 
         return memoryRepository
@@ -473,6 +466,46 @@ public class MemoryServiceImpl implements MemoryService {
             MemorySearchRequest request
     ) {
 
+        // 음악 제공자와 음악 ID 동시 입력 검증
+        if ((request.getProvider() == null)
+                != (request.getProviderSongId() == null)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "음악 제공자와 음악 제공자 ID는 함께 입력해야 합니다."
+            );
+        }
+
+        if (request.getProviderSongId() != null
+                && request.getProviderSongId().isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "음악 제공자 ID는 비어 있을 수 없습니다."
+            );
+        }
+
+        // 장소명 필터 검증
+        if (request.getPlaceName() != null
+                && request.getPlaceName().isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "장소명은 비어 있을 수 없습니다."
+            );
+        }
+
+        // 주소 필터 검증
+        if (request.getAddress() != null
+                && request.getAddress().isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "주소는 비어 있을 수 없습니다."
+            );
+        }
+
+        // 방문 날짜 범위 검증
         if (request.getStartDate() != null
                 && request.getEndDate() != null
                 && request.getStartDate()
@@ -624,57 +657,112 @@ public class MemoryServiceImpl implements MemoryService {
                 root.fetch("song", JoinType.INNER);
             }
 
-            // 키워드 검색
-            if (request.getKeyword() != null
-                    && !request.getKeyword().isBlank()) {
+            boolean hasKeyword =
+                    request.getKeyword() != null
+                            && !request.getKeyword().isBlank();
 
-                String keyword = createLikePattern(
-                        request.getKeyword()
-                );
+            boolean hasSongFilter =
+                    request.getProvider() != null;
+
+            // 음악 관련 검색 조건에서 Join 공유
+            if (hasKeyword || hasSongFilter) {
 
                 Join<Memory, Song> song =
                         root.join("song", JoinType.INNER);
 
-                Predicate keywordPredicate = cb.or(
+                // 특정 음악 필터
+                if (hasSongFilter) {
 
-                        cb.like(
-                                cb.lower(song.get("title")),
-                                keyword,
-                                '\\'
-                        ),
+                    predicates.add(
+                            cb.equal(
+                                    song.get("provider"),
+                                    request.getProvider()
+                            )
+                    );
 
-                        cb.like(
-                                cb.lower(song.get("artist")),
-                                keyword,
-                                '\\'
-                        ),
+                    predicates.add(
+                            cb.equal(
+                                    song.get("providerSongId"),
+                                    request.getProviderSongId().strip()
+                            )
+                    );
+                }
 
-                        cb.like(
-                                cb.lower(song.get("album")),
-                                keyword,
-                                '\\'
-                        ),
+                // 키워드 검색
+                if (hasKeyword) {
 
-                        cb.like(
-                                cb.lower(root.get("placeName")),
-                                keyword,
-                                '\\'
-                        ),
+                    String keyword =
+                            createLikePattern(
+                                    request.getKeyword()
+                            );
 
-                        cb.like(
-                                cb.lower(root.get("address")),
-                                keyword,
-                                '\\'
-                        ),
+                    Predicate keywordPredicate = cb.or(
 
-                        cb.like(
-                                cb.lower(root.get("memo")),
-                                keyword,
-                                '\\'
+                            cb.like(
+                                    cb.lower(song.get("title")),
+                                    keyword,
+                                    '\\'
+                            ),
+
+                            cb.like(
+                                    cb.lower(song.get("artist")),
+                                    keyword,
+                                    '\\'
+                            ),
+
+                            cb.like(
+                                    cb.lower(song.get("album")),
+                                    keyword,
+                                    '\\'
+                            ),
+
+                            cb.like(
+                                    cb.lower(root.get("placeName")),
+                                    keyword,
+                                    '\\'
+                            ),
+
+                            cb.like(
+                                    cb.lower(root.get("address")),
+                                    keyword,
+                                    '\\'
+                            ),
+
+                            cb.like(
+                                    cb.lower(root.get("memo")),
+                                    keyword,
+                                    '\\'
+                            )
+                    );
+
+                    predicates.add(keywordPredicate);
+                }
+            }
+
+            // 장소명 정확히 일치
+            if (request.getPlaceName() != null) {
+
+                predicates.add(
+                        cb.equal(
+                                cb.trim(
+                                        root.<String>get("placeName")
+                                ),
+                                request.getPlaceName().strip()
                         )
                 );
+            }
 
-                predicates.add(keywordPredicate);
+            // 주소 정확히 일치
+            if (request.getAddress() != null) {
+
+                predicates.add(
+                        cb.equal(
+                                cb.trim(
+                                        root.<String>get("address")
+                                ),
+                                request.getAddress().strip()
+                        )
+                );
             }
 
             // 방문 시작 날짜

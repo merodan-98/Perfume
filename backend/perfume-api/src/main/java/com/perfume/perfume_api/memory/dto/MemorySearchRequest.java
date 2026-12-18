@@ -1,5 +1,7 @@
 package com.perfume.perfume_api.memory.dto;
 
+import com.perfume.perfume_api.common.enums.MusicProvider;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
@@ -22,6 +24,30 @@ public class MemorySearchRequest {
             message = "검색어는 100자 이하여야 합니다."
     )
     private String keyword;
+
+    // 음악 제공자
+    private MusicProvider provider;
+
+    // 음악 제공자 ID
+    @Size(
+            max = 255,
+            message = "음악 제공자 ID는 255자 이하여야 합니다."
+    )
+    private String providerSongId;
+
+    // 장소명 필터
+    @Size(
+            max = 255,
+            message = "장소명은 255자 이하여야 합니다."
+    )
+    private String placeName;
+
+    // 주소 필터
+    @Size(
+            max = 1000,
+            message = "주소는 1000자 이하여야 합니다."
+    )
+    private String address;
 
     // 방문 시작 날짜
     @DateTimeFormat(
