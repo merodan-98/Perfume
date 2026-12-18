@@ -123,7 +123,7 @@ public class MemoryServiceImpl implements MemoryService {
         Memory savedMemory =
                 memoryRepository.save(memory);
 
-        return toResponse(savedMemory);
+        return MemoryResponse.from(savedMemory);
     }
 
     // 추억 목록 검색 및 페이지네이션
@@ -157,7 +157,7 @@ public class MemoryServiceImpl implements MemoryService {
         Page<MemoryResponse> memoryPage =
                 memoryRepository
                         .findAll(specification, pageable)
-                        .map(this::toResponse);
+                        .map(MemoryResponse::from);
 
         return MemoryPageResponse.from(memoryPage);
     }
@@ -185,7 +185,7 @@ public class MemoryServiceImpl implements MemoryService {
                         )
                 );
 
-        return toResponse(memory);
+        return MemoryResponse.from(memory);
     }
 
     // 추억 수정
@@ -221,7 +221,7 @@ public class MemoryServiceImpl implements MemoryService {
 
         memoryRepository.flush();
 
-        return toResponse(memory);
+        return MemoryResponse.from(memory);
     }
 
     // 즐겨찾기 변경
@@ -252,7 +252,7 @@ public class MemoryServiceImpl implements MemoryService {
 
         memoryRepository.flush();
 
-        return toResponse(memory);
+        return MemoryResponse.from(memory);
     }
 
     // 추억 삭제
@@ -583,32 +583,5 @@ public class MemoryServiceImpl implements MemoryService {
 
         return optionalUser
                 .orElseThrow(UserNotFoundException::new);
-    }
-
-    // Entity -> DTO 변환
-    private MemoryResponse toResponse(Memory memory) {
-
-        Song song = memory.getSong();
-
-        return MemoryResponse.builder()
-                .id(memory.getId())
-                .provider(song.getProvider())
-                .providerSongId(song.getProviderSongId())
-                .title(song.getTitle())
-                .artist(song.getArtist())
-                .album(song.getAlbum())
-                .albumImage(song.getAlbumImage())
-                .previewUrl(song.getPreviewUrl())
-                .duration(song.getDuration())
-                .memo(memory.getMemo())
-                .placeName(memory.getPlaceName())
-                .address(memory.getAddress())
-                .latitude(memory.getLatitude())
-                .longitude(memory.getLongitude())
-                .visitedAt(memory.getVisitedAt())
-                .favorite(memory.isFavorite())
-                .createdAt(memory.getCreatedAt())
-                .updatedAt(memory.getUpdatedAt())
-                .build();
     }
 }

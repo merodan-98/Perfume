@@ -1,6 +1,9 @@
 package com.perfume.perfume_api.memory.dto;
 
 import com.perfume.perfume_api.common.enums.MusicProvider;
+import com.perfume.perfume_api.memory.entity.Memory;
+import com.perfume.perfume_api.song.entity.Song;
+
 import lombok.Builder;
 import lombok.Getter;
 
@@ -47,4 +50,31 @@ public class MemoryResponse {
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;
+
+    // Entity -> DTO 변환
+    public static MemoryResponse from(Memory memory) {
+
+        Song song = memory.getSong();
+
+        return MemoryResponse.builder()
+                .id(memory.getId())
+                .provider(song.getProvider())
+                .providerSongId(song.getProviderSongId())
+                .title(song.getTitle())
+                .artist(song.getArtist())
+                .album(song.getAlbum())
+                .albumImage(song.getAlbumImage())
+                .previewUrl(song.getPreviewUrl())
+                .duration(song.getDuration())
+                .memo(memory.getMemo())
+                .placeName(memory.getPlaceName())
+                .address(memory.getAddress())
+                .latitude(memory.getLatitude())
+                .longitude(memory.getLongitude())
+                .visitedAt(memory.getVisitedAt())
+                .favorite(memory.isFavorite())
+                .createdAt(memory.getCreatedAt())
+                .updatedAt(memory.getUpdatedAt())
+                .build();
+    }
 }
