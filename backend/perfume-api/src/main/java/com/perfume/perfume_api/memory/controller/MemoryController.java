@@ -1,14 +1,18 @@
 package com.perfume.perfume_api.memory.controller;
 
-import com.perfume.perfume_api.memory.dto.MemoryFavoriteRequest;
 import com.perfume.perfume_api.memory.dto.MemoryRequest;
 import com.perfume.perfume_api.memory.dto.MemoryResponse;
 import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
+import com.perfume.perfume_api.memory.dto.MemoryFavoriteRequest;
 import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
 import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
+import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
+
 import com.perfume.perfume_api.memory.service.MemoryService;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Max;
 
 import org.springdoc.core.annotations.ParameterObject;
 
@@ -16,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -36,28 +41,47 @@ public class MemoryController {
             Authentication authentication
     ) {
 
-        String firebaseUid = authentication.getName();
-
         return memoryService.createMemory(
                 request,
-                firebaseUid
+                authentication.getName()
         );
     }
 
     // 추억 목록 검색 및 페이지네이션
     @GetMapping
     public MemoryPageResponse getMemories(
-            @Valid
-            @ParameterObject
-            @ModelAttribute MemorySearchRequest request,
+            @Valid @ParameterObject @ModelAttribute
+            MemorySearchRequest request,
             Authentication authentication
     ) {
 
-        String firebaseUid = authentication.getName();
-
         return memoryService.getMemories(
                 request,
-                firebaseUid
+                authentication.getName()
+        );
+    }
+
+    // 캘린더 월별 조회
+    @GetMapping("/calendar")
+    public List<MemoryCalendarResponse> getCalendar(
+
+            @RequestParam("year")
+            @Min(value = 1, message = "연도는 1 이상이어야 합니다.")
+            @Max(value = 9999, message = "연도는 9999 이하여야 합니다.")
+            int year,
+
+            @RequestParam("month")
+            @Min(value = 1, message = "월은 1 이상이어야 합니다.")
+            @Max(value = 12, message = "월은 12 이하여야 합니다.")
+            int month,
+
+            Authentication authentication
+    ) {
+
+        return memoryService.getCalendar(
+                year,
+                month,
+                authentication.getName()
         );
     }
 
@@ -68,11 +92,9 @@ public class MemoryController {
             Authentication authentication
     ) {
 
-        String firebaseUid = authentication.getName();
-
         return memoryService.getMemory(
                 id,
-                firebaseUid
+                authentication.getName()
         );
     }
 
@@ -84,12 +106,10 @@ public class MemoryController {
             Authentication authentication
     ) {
 
-        String firebaseUid = authentication.getName();
-
         return memoryService.updateMemory(
                 id,
                 request,
-                firebaseUid
+                authentication.getName()
         );
     }
 
@@ -101,12 +121,10 @@ public class MemoryController {
             Authentication authentication
     ) {
 
-        String firebaseUid = authentication.getName();
-
         return memoryService.updateFavorite(
                 id,
                 request.favorite(),
-                firebaseUid
+                authentication.getName()
         );
     }
 
@@ -118,11 +136,9 @@ public class MemoryController {
             Authentication authentication
     ) {
 
-        String firebaseUid = authentication.getName();
-
         memoryService.deleteMemory(
                 id,
-                firebaseUid
+                authentication.getName()
         );
     }
 }

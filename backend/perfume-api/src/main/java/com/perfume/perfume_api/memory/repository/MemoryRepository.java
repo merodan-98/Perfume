@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -34,4 +36,33 @@ public interface MemoryRepository
             @Param("id") UUID id,
             @Param("firebaseUid") String firebaseUid
     );
+
+    // 캘린더 날짜별 추억 개수 조회
+    @Query(value = """
+            SELECT
+                TO_CHAR(
+                    m.visited_at AT TIME ZONE 'Asia/Seoul',
+                    'YYYY-MM-DD'
+                ) AS "date",
+                COUNT(*) AS "memoryCount"
+            FROM memories m
+            WHERE m.user_id = :userId
+            AND m.visited_at >= :startDate
+            AND m.visited_at < :endDate
+            GROUP BY 1
+            ORDER BY 1 ASC
+            """, nativeQuery = true)
+    List<CalendarDay> findCalendarDays(
+            @Param("userId") UUID userId,
+            @Param("startDate") OffsetDateTime startDate,
+            @Param("endDate") OffsetDateTime endDate
+    );
+
+    // 캘린더 조회 결과
+    interface CalendarDay {
+
+        String getDate();
+
+        Long getMemoryCount();
+    }
 }

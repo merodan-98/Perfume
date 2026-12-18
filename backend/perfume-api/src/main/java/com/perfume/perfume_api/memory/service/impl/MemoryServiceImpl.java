@@ -8,6 +8,7 @@ import com.perfume.perfume_api.memory.dto.MemoryResponse;
 import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
 import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
 import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
+import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
 
 import com.perfume.perfume_api.memory.entity.Memory;
 import com.perfume.perfume_api.memory.entity.MemoryPhoto;
@@ -41,7 +42,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 
 import java.util.ArrayList;
@@ -253,6 +256,73 @@ public class MemoryServiceImpl implements MemoryService {
         memoryRepository.flush();
 
         return MemoryResponse.from(memory);
+    }
+
+    // 캘린더 월별 조회
+    @Override
+    @Transactional(readOnly = true)
+    public List<MemoryCalendarResponse> getCalendar(
+            int year,
+            int month,
+            String firebaseUid
+    ) {
+
+        // 사용자 조회
+        User user = userRepository
+                .findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        // 연도 범위 검증
+        if (year < 1 || year > 9999) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "연도는 1 이상 9999 이하여야 합니다."
+            );
+        }
+
+        // 월 범위 검증
+        if (month < 1 || month > 12) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "월은 1 이상 12 이하여야 합니다."
+            );
+        }
+
+        YearMonth yearMonth =
+                YearMonth.of(year, month);
+
+        // 해당 월의 시작 날짜
+        OffsetDateTime startDate =
+                yearMonth
+                        .atDay(1)
+                        .atStartOfDay(SEARCH_ZONE)
+                        .toOffsetDateTime();
+
+        // 다음 달의 시작 날짜
+        OffsetDateTime endDate =
+                yearMonth
+                        .plusMonths(1)
+                        .atDay(1)
+                        .atStartOfDay(SEARCH_ZONE)
+                        .toOffsetDateTime();
+
+        // 날짜별 추억 개수 조회
+        return memoryRepository
+                .findCalendarDays(
+                        user.getId(),
+                        startDate,
+                        endDate
+                )
+                .stream()
+                .map(day ->
+                        new MemoryCalendarResponse(
+                                LocalDate.parse(day.getDate()),
+                                day.getMemoryCount()
+                        )
+                )
+                .toList();
     }
 
     // 추억 삭제
