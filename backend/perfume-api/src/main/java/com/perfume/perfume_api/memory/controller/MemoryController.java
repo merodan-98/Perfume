@@ -7,6 +7,7 @@ import com.perfume.perfume_api.memory.dto.MemoryFavoriteRequest;
 import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
 import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
+import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
 
 import com.perfume.perfume_api.memory.service.MemoryService;
 
@@ -81,6 +82,70 @@ public class MemoryController {
         return memoryService.getCalendar(
                 year,
                 month,
+                authentication.getName()
+        );
+    }
+
+    // 지도 화면 영역 내 추억 조회
+    @GetMapping("/map")
+    public List<MemoryMapResponse> getMapMemories(
+
+            @RequestParam("south")
+            double south,
+
+            @RequestParam("north")
+            double north,
+
+            @RequestParam("west")
+            double west,
+
+            @RequestParam("east")
+            double east,
+
+            @RequestParam(defaultValue = "200")
+            @Min(value = 1, message = "조회 개수는 1 이상이어야 합니다.")
+            @Max(value = 500, message = "지도 조회 개수는 500 이하여야 합니다.")
+            int limit,
+
+            Authentication authentication
+    ) {
+
+        return memoryService.getMapMemories(
+                south,
+                north,
+                west,
+                east,
+                limit,
+                authentication.getName()
+        );
+    }
+
+    // 특정 위치를 중심으로 반경 내 추억 조회
+    @GetMapping("/nearby")
+    public List<MemoryMapResponse> getNearbyMemories(
+
+            @RequestParam("latitude")
+            double latitude,
+
+            @RequestParam("longitude")
+            double longitude,
+
+            @RequestParam("radiusMeters")
+            double radiusMeters,
+
+            @RequestParam(defaultValue = "20")
+            @Min(value = 1, message = "조회 개수는 1 이상이어야 합니다.")
+            @Max(value = 100, message = "반경 검색 조회 개수는 100 이하여야 합니다.")
+            int limit,
+
+            Authentication authentication
+    ) {
+
+        return memoryService.getNearbyMemories(
+                latitude,
+                longitude,
+                radiusMeters,
+                limit,
                 authentication.getName()
         );
     }

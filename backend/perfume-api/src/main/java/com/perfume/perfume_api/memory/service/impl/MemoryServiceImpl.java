@@ -9,11 +9,13 @@ import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
 import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
 import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
+import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
 
 import com.perfume.perfume_api.memory.entity.Memory;
 import com.perfume.perfume_api.memory.entity.MemoryPhoto;
 import com.perfume.perfume_api.memory.repository.MemoryPhotoRepository;
 import com.perfume.perfume_api.memory.repository.MemoryRepository;
+import com.perfume.perfume_api.memory.repository.MemoryRepository.MemoryMapResult;
 import com.perfume.perfume_api.memory.service.MemoryService;
 
 import com.perfume.perfume_api.song.entity.Song;
@@ -58,6 +60,12 @@ public class MemoryServiceImpl implements MemoryService {
 
     private static final ZoneId SEARCH_ZONE =
             ZoneId.of("Asia/Seoul");
+
+    private static final int MAX_MAP_LIMIT = 500;
+
+    private static final int MAX_NEARBY_LIMIT = 100;
+
+    private static final double MAX_RADIUS_METERS = 50000.0;
 
     private final MemoryRepository memoryRepository;
 
@@ -267,7 +275,6 @@ public class MemoryServiceImpl implements MemoryService {
             String firebaseUid
     ) {
 
-        // 사용자 조회
         User user = userRepository
                 .findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
@@ -308,7 +315,6 @@ public class MemoryServiceImpl implements MemoryService {
                         .atStartOfDay(SEARCH_ZONE)
                         .toOffsetDateTime();
 
-        // 날짜별 추억 개수 조회
         return memoryRepository
                 .findCalendarDays(
                         user.getId(),
@@ -322,6 +328,96 @@ public class MemoryServiceImpl implements MemoryService {
                                 day.getMemoryCount()
                         )
                 )
+                .toList();
+    }
+
+    // 지도 화면 영역 내 추억 조회
+    @Override
+    @Transactional(readOnly = true)
+    public List<MemoryMapResponse> getMapMemories(
+            double south,
+            double north,
+            double west,
+            double east,
+            int limit,
+            String firebaseUid
+    ) {
+
+        User user = userRepository
+                .findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        // 지도 영역 좌표 검증
+        validateCoordinates(south, west);
+        validateCoordinates(north, east);
+
+        if (south > north) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "남쪽 위도는 북쪽 위도보다 클 수 없습니다."
+            );
+        }
+
+        // 최대 조회 개수 검증
+        validateLimit(limit, MAX_MAP_LIMIT);
+
+        return memoryRepository
+                .findMapMemories(
+                        user.getId(),
+                        south,
+                        north,
+                        west,
+                        east,
+                        limit
+                )
+                .stream()
+                .map(this::toMapResponse)
+                .toList();
+    }
+
+    // 특정 위치를 중심으로 반경 내 추억 조회
+    @Override
+    @Transactional(readOnly = true)
+    public List<MemoryMapResponse> getNearbyMemories(
+            double latitude,
+            double longitude,
+            double radiusMeters,
+            int limit,
+            String firebaseUid
+    ) {
+
+        User user = userRepository
+                .findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        // 중심 좌표 검증
+        validateCoordinates(latitude, longitude);
+
+        // 검색 반경 검증
+        if (!Double.isFinite(radiusMeters)
+                || radiusMeters <= 0
+                || radiusMeters > MAX_RADIUS_METERS) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "검색 반경은 0m 초과 50000m 이하여야 합니다."
+            );
+        }
+
+        // 최대 조회 개수 검증
+        validateLimit(limit, MAX_NEARBY_LIMIT);
+
+        return memoryRepository
+                .findNearbyMemories(
+                        user.getId(),
+                        latitude,
+                        longitude,
+                        radiusMeters,
+                        limit
+                )
+                .stream()
+                .map(this::toMapResponse)
                 .toList();
     }
 
@@ -411,6 +507,50 @@ public class MemoryServiceImpl implements MemoryService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "지원하지 않는 날짜 범위입니다."
+            );
+        }
+    }
+
+    // 지도 및 반경 검색 좌표 검증
+    private void validateCoordinates(
+            double latitude,
+            double longitude
+    ) {
+
+        if (!Double.isFinite(latitude)
+                || latitude < -90.0
+                || latitude > 90.0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "위도는 -90 이상 90 이하여야 합니다."
+            );
+        }
+
+        if (!Double.isFinite(longitude)
+                || longitude < -180.0
+                || longitude > 180.0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "경도는 -180 이상 180 이하여야 합니다."
+            );
+        }
+    }
+
+    // 지도 및 반경 검색 조회 개수 검증
+    private void validateLimit(
+            int limit,
+            int maxLimit
+    ) {
+
+        if (limit < 1 || limit > maxLimit) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "조회 개수는 1 이상 "
+                            + maxLimit
+                            + " 이하여야 합니다."
             );
         }
     }
@@ -653,5 +793,22 @@ public class MemoryServiceImpl implements MemoryService {
 
         return optionalUser
                 .orElseThrow(UserNotFoundException::new);
+    }
+
+    // 지도 및 반경 검색 결과 -> DTO 변환
+    private MemoryMapResponse toMapResponse(
+            MemoryMapResult result
+    ) {
+
+        return new MemoryMapResponse(
+                result.getId(),
+                result.getPlaceName(),
+                result.getLatitude(),
+                result.getLongitude(),
+                result.getTitle(),
+                result.getArtist(),
+                result.getAlbumImage(),
+                result.getDistanceMeters()
+        );
     }
 }

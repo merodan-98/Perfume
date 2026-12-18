@@ -6,6 +6,7 @@ import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
 import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
 import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
+import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
 
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +43,23 @@ public interface MemoryService {
     List<MemoryCalendarResponse> getCalendar(
             int year,
             int month,
+            String firebaseUid
+    );
+
+    List<MemoryMapResponse> getMapMemories(
+            double south,
+            double north,
+            double west,
+            double east,
+            int limit,
+            String firebaseUid
+    );
+
+    List<MemoryMapResponse> getNearbyMemories(
+            double latitude,
+            double longitude,
+            double radiusMeters,
+            int limit,
             String firebaseUid
     );
 

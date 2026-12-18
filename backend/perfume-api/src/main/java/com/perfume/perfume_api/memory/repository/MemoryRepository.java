@@ -58,11 +58,149 @@ public interface MemoryRepository
             @Param("endDate") OffsetDateTime endDate
     );
 
+    // 지도 화면 영역 내 추억 조회
+    @Query(value = """
+            SELECT
+                m.id AS id,
+                m.place_name AS "placeName",
+                m.latitude AS latitude,
+                m.longitude AS longitude,
+                s.title AS title,
+                s.artist AS artist,
+                s.album_image AS "albumImage",
+                CAST(NULL AS DOUBLE PRECISION) AS "distanceMeters"
+            FROM memories m
+            JOIN songs s
+                ON s.id = m.song_id
+            WHERE m.user_id = :userId
+            AND m.latitude BETWEEN :south AND :north
+            AND (
+                (
+                    :west <= :east
+                    AND m.longitude BETWEEN :west AND :east
+                )
+                OR
+                (
+                    :west > :east
+                    AND (
+                        m.longitude >= :west
+                        OR m.longitude <= :east
+                    )
+                )
+            )
+            ORDER BY
+                m.visited_at DESC,
+                m.id DESC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<MemoryMapResult> findMapMemories(
+            @Param("userId") UUID userId,
+            @Param("south") double south,
+            @Param("north") double north,
+            @Param("west") double west,
+            @Param("east") double east,
+            @Param("limit") int limit
+    );
+
+    // 특정 위치를 중심으로 반경 내 추억 조회
+    @Query(value = """
+            SELECT
+                nearby.id,
+                nearby."placeName",
+                nearby.latitude,
+                nearby.longitude,
+                nearby.title,
+                nearby.artist,
+                nearby."albumImage",
+                nearby."distanceMeters"
+            FROM (
+                SELECT
+                    m.id AS id,
+                    m.place_name AS "placeName",
+                    m.latitude AS latitude,
+                    m.longitude AS longitude,
+                    s.title AS title,
+                    s.artist AS artist,
+                    s.album_image AS "albumImage",
+                    (
+                        2.0 * 6371000.0 * ASIN(
+                            SQRT(
+                                LEAST(
+                                    1.0,
+                                    GREATEST(
+                                        0.0,
+                                        POWER(
+                                            SIN(
+                                                RADIANS(
+                                                    m.latitude - :latitude
+                                                ) / 2.0
+                                            ),
+                                            2
+                                        )
+                                        +
+                                        COS(RADIANS(:latitude))
+                                        *
+                                        COS(RADIANS(m.latitude))
+                                        *
+                                        POWER(
+                                            SIN(
+                                                RADIANS(
+                                                    m.longitude - :longitude
+                                                ) / 2.0
+                                            ),
+                                            2
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    ) AS "distanceMeters"
+                FROM memories m
+                JOIN songs s
+                    ON s.id = m.song_id
+                WHERE m.user_id = :userId
+                AND m.latitude BETWEEN -90.0 AND 90.0
+                AND m.longitude BETWEEN -180.0 AND 180.0
+            ) nearby
+            WHERE nearby."distanceMeters" <= :radiusMeters
+            ORDER BY
+                nearby."distanceMeters" ASC,
+                nearby.id ASC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<MemoryMapResult> findNearbyMemories(
+            @Param("userId") UUID userId,
+            @Param("latitude") double latitude,
+            @Param("longitude") double longitude,
+            @Param("radiusMeters") double radiusMeters,
+            @Param("limit") int limit
+    );
+
     // 캘린더 조회 결과
     interface CalendarDay {
 
         String getDate();
 
         Long getMemoryCount();
+    }
+
+    // 지도 및 반경 검색 조회 결과
+    interface MemoryMapResult {
+
+        UUID getId();
+
+        String getPlaceName();
+
+        Double getLatitude();
+
+        Double getLongitude();
+
+        String getTitle();
+
+        String getArtist();
+
+        String getAlbumImage();
+
+        Double getDistanceMeters();
     }
 }
