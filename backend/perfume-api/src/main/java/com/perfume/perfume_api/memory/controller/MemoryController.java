@@ -10,7 +10,10 @@ import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
 import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
 import com.perfume.perfume_api.memory.dto.PlaceSoundtrackResponse;
 import com.perfume.perfume_api.memory.dto.LifeSoundtrackResponse;
+
 import com.perfume.perfume_api.memory.service.MemoryService;
+import com.perfume.perfume_api.memory.service.MemoryQueryService;
+import com.perfume.perfume_api.memory.service.MemoryInsightService;
 
 import jakarta.validation.Valid;
 
@@ -28,10 +31,19 @@ public class MemoryController {
 
     private final MemoryService memoryService;
 
+    private final MemoryQueryService memoryQueryService;
+
+    private final MemoryInsightService memoryInsightService;
+
     public MemoryController(
-            MemoryService memoryService
+            MemoryService memoryService,
+            MemoryQueryService memoryQueryService,
+            MemoryInsightService memoryInsightService
     ) {
+
         this.memoryService = memoryService;
+        this.memoryQueryService = memoryQueryService;
+        this.memoryInsightService = memoryInsightService;
     }
 
     // 추억 생성
@@ -60,7 +72,7 @@ public class MemoryController {
 
         String firebaseUid = authentication.getName();
 
-        return memoryService.getMemories(
+        return memoryQueryService.getMemories(
                 request,
                 firebaseUid
         );
@@ -125,7 +137,7 @@ public class MemoryController {
 
         String firebaseUid = authentication.getName();
 
-        return memoryService.getCalendar(
+        return memoryQueryService.getCalendar(
                 year,
                 month,
                 firebaseUid
@@ -145,7 +157,7 @@ public class MemoryController {
 
         String firebaseUid = authentication.getName();
 
-        return memoryService.getMapMemories(
+        return memoryQueryService.getMapMemories(
                 south,
                 north,
                 west,
@@ -167,7 +179,7 @@ public class MemoryController {
 
         String firebaseUid = authentication.getName();
 
-        return memoryService.getNearbyMemories(
+        return memoryQueryService.getNearbyMemories(
                 latitude,
                 longitude,
                 radiusMeters,
@@ -176,7 +188,7 @@ public class MemoryController {
         );
     }
 
-    // 장소별 추억 음악 모음
+    // Place Soundtrack - 장소별 추억 음악 모음
     @GetMapping("/place-soundtrack")
     public List<PlaceSoundtrackResponse> getPlaceSoundtrack(
             @RequestParam String placeName,
@@ -187,7 +199,7 @@ public class MemoryController {
 
         String firebaseUid = authentication.getName();
 
-        return memoryService.getPlaceSoundtrack(
+        return memoryInsightService.getPlaceSoundtrack(
                 placeName,
                 address,
                 limit,
@@ -195,7 +207,7 @@ public class MemoryController {
         );
     }
 
-    // Life Soundtrack 월간 및 연간 결산
+    // Life Soundtrack - 월간 및 연간 결산
     @GetMapping("/life-soundtrack")
     public LifeSoundtrackResponse getLifeSoundtrack(
             @RequestParam int year,
@@ -205,7 +217,7 @@ public class MemoryController {
 
         String firebaseUid = authentication.getName();
 
-        return memoryService.getLifeSoundtrack(
+        return memoryInsightService.getLifeSoundtrack(
                 year,
                 month,
                 firebaseUid
@@ -221,7 +233,7 @@ public class MemoryController {
 
         String firebaseUid = authentication.getName();
 
-        return memoryService.getRecall(
+        return memoryInsightService.getRecall(
                 type,
                 firebaseUid
         );
