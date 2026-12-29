@@ -1,22 +1,19 @@
 package com.perfume.perfume_api.memory.controller;
 
+import com.perfume.perfume_api.memory.dto.MemoryFavoriteRequest;
 import com.perfume.perfume_api.memory.dto.MemoryRequest;
 import com.perfume.perfume_api.memory.dto.MemoryResponse;
 import com.perfume.perfume_api.memory.dto.MemoryUpdateRequest;
-import com.perfume.perfume_api.memory.dto.MemoryFavoriteRequest;
 import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
 import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
 import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
-
+import com.perfume.perfume_api.memory.dto.PlaceSoundtrackResponse;
 import com.perfume.perfume_api.memory.service.MemoryService;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Max;
 
 import org.springdoc.core.annotations.ParameterObject;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -30,7 +27,9 @@ public class MemoryController {
 
     private final MemoryService memoryService;
 
-    public MemoryController(MemoryService memoryService) {
+    public MemoryController(
+            MemoryService memoryService
+    ) {
         this.memoryService = memoryService;
     }
 
@@ -42,9 +41,11 @@ public class MemoryController {
             Authentication authentication
     ) {
 
+        String firebaseUid = authentication.getName();
+
         return memoryService.createMemory(
                 request,
-                authentication.getName()
+                firebaseUid
         );
     }
 
@@ -56,97 +57,11 @@ public class MemoryController {
             Authentication authentication
     ) {
 
+        String firebaseUid = authentication.getName();
+
         return memoryService.getMemories(
                 request,
-                authentication.getName()
-        );
-    }
-
-    // 캘린더 월별 조회
-    @GetMapping("/calendar")
-    public List<MemoryCalendarResponse> getCalendar(
-
-            @RequestParam("year")
-            @Min(value = 1, message = "연도는 1 이상이어야 합니다.")
-            @Max(value = 9999, message = "연도는 9999 이하여야 합니다.")
-            int year,
-
-            @RequestParam("month")
-            @Min(value = 1, message = "월은 1 이상이어야 합니다.")
-            @Max(value = 12, message = "월은 12 이하여야 합니다.")
-            int month,
-
-            Authentication authentication
-    ) {
-
-        return memoryService.getCalendar(
-                year,
-                month,
-                authentication.getName()
-        );
-    }
-
-    // 지도 화면 영역 내 추억 조회
-    @GetMapping("/map")
-    public List<MemoryMapResponse> getMapMemories(
-
-            @RequestParam("south")
-            double south,
-
-            @RequestParam("north")
-            double north,
-
-            @RequestParam("west")
-            double west,
-
-            @RequestParam("east")
-            double east,
-
-            @RequestParam(defaultValue = "200")
-            @Min(value = 1, message = "조회 개수는 1 이상이어야 합니다.")
-            @Max(value = 500, message = "지도 조회 개수는 500 이하여야 합니다.")
-            int limit,
-
-            Authentication authentication
-    ) {
-
-        return memoryService.getMapMemories(
-                south,
-                north,
-                west,
-                east,
-                limit,
-                authentication.getName()
-        );
-    }
-
-    // 특정 위치를 중심으로 반경 내 추억 조회
-    @GetMapping("/nearby")
-    public List<MemoryMapResponse> getNearbyMemories(
-
-            @RequestParam("latitude")
-            double latitude,
-
-            @RequestParam("longitude")
-            double longitude,
-
-            @RequestParam("radiusMeters")
-            double radiusMeters,
-
-            @RequestParam(defaultValue = "20")
-            @Min(value = 1, message = "조회 개수는 1 이상이어야 합니다.")
-            @Max(value = 100, message = "반경 검색 조회 개수는 100 이하여야 합니다.")
-            int limit,
-
-            Authentication authentication
-    ) {
-
-        return memoryService.getNearbyMemories(
-                latitude,
-                longitude,
-                radiusMeters,
-                limit,
-                authentication.getName()
+                firebaseUid
         );
     }
 
@@ -157,9 +72,11 @@ public class MemoryController {
             Authentication authentication
     ) {
 
+        String firebaseUid = authentication.getName();
+
         return memoryService.getMemory(
                 id,
-                authentication.getName()
+                firebaseUid
         );
     }
 
@@ -171,10 +88,12 @@ public class MemoryController {
             Authentication authentication
     ) {
 
+        String firebaseUid = authentication.getName();
+
         return memoryService.updateMemory(
                 id,
                 request,
-                authentication.getName()
+                firebaseUid
         );
     }
 
@@ -186,10 +105,92 @@ public class MemoryController {
             Authentication authentication
     ) {
 
+        String firebaseUid = authentication.getName();
+
         return memoryService.updateFavorite(
                 id,
                 request.favorite(),
-                authentication.getName()
+                firebaseUid
+        );
+    }
+
+    // 캘린더 조회
+    @GetMapping("/calendar")
+    public List<MemoryCalendarResponse> getCalendar(
+            @RequestParam int year,
+            @RequestParam int month,
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.getCalendar(
+                year,
+                month,
+                firebaseUid
+        );
+    }
+
+    // 지도 영역 내 추억 조회
+    @GetMapping("/map")
+    public List<MemoryMapResponse> getMapMemories(
+            @RequestParam double south,
+            @RequestParam double north,
+            @RequestParam double west,
+            @RequestParam double east,
+            @RequestParam(defaultValue = "200") int limit,
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.getMapMemories(
+                south,
+                north,
+                west,
+                east,
+                limit,
+                firebaseUid
+        );
+    }
+
+    // 현재 위치 주변 추억 조회
+    @GetMapping("/nearby")
+    public List<MemoryMapResponse> getNearbyMemories(
+            @RequestParam double latitude,
+            @RequestParam double longitude,
+            @RequestParam(defaultValue = "1000") double radiusMeters,
+            @RequestParam(defaultValue = "20") int limit,
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.getNearbyMemories(
+                latitude,
+                longitude,
+                radiusMeters,
+                limit,
+                firebaseUid
+        );
+    }
+
+    // 장소별 추억 음악 모음
+    @GetMapping("/place-soundtrack")
+    public List<PlaceSoundtrackResponse> getPlaceSoundtrack(
+            @RequestParam String placeName,
+            @RequestParam(required = false) String address,
+            @RequestParam(defaultValue = "20") int limit,
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.getPlaceSoundtrack(
+                placeName,
+                address,
+                limit,
+                firebaseUid
         );
     }
 
@@ -201,9 +202,11 @@ public class MemoryController {
             Authentication authentication
     ) {
 
+        String firebaseUid = authentication.getName();
+
         memoryService.deleteMemory(
                 id,
-                authentication.getName()
+                firebaseUid
         );
     }
 }

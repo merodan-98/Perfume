@@ -10,6 +10,7 @@ import com.perfume.perfume_api.memory.dto.MemorySearchRequest;
 import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
 import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
+import com.perfume.perfume_api.memory.dto.PlaceSoundtrackResponse;
 
 import com.perfume.perfume_api.memory.entity.Memory;
 import com.perfume.perfume_api.memory.entity.MemoryPhoto;
@@ -65,6 +66,8 @@ public class MemoryServiceImpl implements MemoryService {
 
     private static final int MAX_NEARBY_LIMIT = 100;
 
+    private static final int MAX_SOUNDTRACK_LIMIT = 100;
+
     private static final double MAX_RADIUS_METERS = 50000.0;
 
     private final MemoryRepository memoryRepository;
@@ -106,7 +109,6 @@ public class MemoryServiceImpl implements MemoryService {
             String firebaseUid
     ) {
 
-        // 사용자 잠금 및 탈퇴 여부 확인
         User user = lockActiveUser(firebaseUid);
 
         Song song = songService.findOrCreate(
@@ -151,12 +153,10 @@ public class MemoryServiceImpl implements MemoryService {
 
         validateSearchRequest(request);
 
-        Sort sort = createSort(request.getSort());
-
         Pageable pageable = PageRequest.of(
                 request.getPage(),
                 request.getSize(),
-                sort
+                createSort(request.getSort())
         );
 
         Specification<Memory> specification =
@@ -186,10 +186,7 @@ public class MemoryServiceImpl implements MemoryService {
                 .orElseThrow(UserNotFoundException::new);
 
         Memory memory = memoryRepository
-                .findByIdAndUserFirebaseUid(
-                        id,
-                        firebaseUid
-                )
+                .findByIdAndUserFirebaseUid(id, firebaseUid)
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "추억을 찾을 수 없습니다."
@@ -208,10 +205,8 @@ public class MemoryServiceImpl implements MemoryService {
             String firebaseUid
     ) {
 
-        // 사용자 잠금 및 탈퇴 여부 확인
         lockActiveUser(firebaseUid);
 
-        // 추억 소유권 확인 및 잠금
         Memory memory = memoryRepository
                 .findByIdAndUserFirebaseUidForUpdate(
                         id,
@@ -244,10 +239,8 @@ public class MemoryServiceImpl implements MemoryService {
             String firebaseUid
     ) {
 
-        // 사용자 잠금 및 탈퇴 여부 확인
         lockActiveUser(firebaseUid);
 
-        // 추억 소유권 확인 및 잠금
         Memory memory = memoryRepository
                 .findByIdAndUserFirebaseUidForUpdate(
                         id,
@@ -266,7 +259,7 @@ public class MemoryServiceImpl implements MemoryService {
         return MemoryResponse.from(memory);
     }
 
-    // 캘린더 월별 조회
+    // 캘린더 조회
     @Override
     @Transactional(readOnly = true)
     public List<MemoryCalendarResponse> getCalendar(
@@ -279,39 +272,27 @@ public class MemoryServiceImpl implements MemoryService {
                 .findByFirebaseUid(firebaseUid)
                 .orElseThrow(UserNotFoundException::new);
 
-        // 연도 범위 검증
-        if (year < 1 || year > 9999) {
+        if (year < 1 || year > 9999 ||
+                month < 1 || month > 12) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "연도는 1 이상 9999 이하여야 합니다."
+                    "올바른 연도와 월을 입력해 주세요."
             );
         }
 
-        // 월 범위 검증
-        if (month < 1 || month > 12) {
+        YearMonth yearMonth = YearMonth.of(year, month);
 
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "월은 1 이상 12 이하여야 합니다."
-            );
-        }
+        OffsetDateTime startDate = yearMonth
+                .atDay(1)
+                .atStartOfDay(SEARCH_ZONE)
+                .toOffsetDateTime();
 
-        YearMonth yearMonth =
-                YearMonth.of(year, month);
-
-        OffsetDateTime startDate =
-                yearMonth
-                        .atDay(1)
-                        .atStartOfDay(SEARCH_ZONE)
-                        .toOffsetDateTime();
-
-        OffsetDateTime endDate =
-                yearMonth
-                        .plusMonths(1)
-                        .atDay(1)
-                        .atStartOfDay(SEARCH_ZONE)
-                        .toOffsetDateTime();
+        OffsetDateTime endDate = yearMonth
+                .plusMonths(1)
+                .atDay(1)
+                .atStartOfDay(SEARCH_ZONE)
+                .toOffsetDateTime();
 
         return memoryRepository
                 .findCalendarDays(
@@ -329,7 +310,7 @@ public class MemoryServiceImpl implements MemoryService {
                 .toList();
     }
 
-    // 지도 화면 영역 내 추억 조회
+    // 지도 영역 내 추억 조회
     @Override
     @Transactional(readOnly = true)
     public List<MemoryMapResponse> getMapMemories(
@@ -352,7 +333,7 @@ public class MemoryServiceImpl implements MemoryService {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "남쪽 위도는 북쪽 위도보다 클 수 없습니다."
+                    "지도 위도 범위가 올바르지 않습니다."
             );
         }
 
@@ -372,7 +353,7 @@ public class MemoryServiceImpl implements MemoryService {
                 .toList();
     }
 
-    // 특정 위치를 중심으로 반경 내 추억 조회
+    // 현재 위치 주변 추억 조회
     @Override
     @Transactional(readOnly = true)
     public List<MemoryMapResponse> getNearbyMemories(
@@ -414,6 +395,50 @@ public class MemoryServiceImpl implements MemoryService {
                 .toList();
     }
 
+    // 장소별 추억 음악 모음
+    @Override
+    @Transactional(readOnly = true)
+    public List<PlaceSoundtrackResponse> getPlaceSoundtrack(
+            String placeName,
+            String address,
+            int limit,
+            String firebaseUid
+    ) {
+
+        User user = userRepository
+                .findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        if (placeName == null
+                || placeName.isBlank()
+                || placeName.strip().length() > 255) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "장소명은 필수이며 255자 이하여야 합니다."
+            );
+        }
+
+        if (address != null
+                && (address.isBlank()
+                || address.strip().length() > 1000)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "주소는 공백일 수 없으며 1000자 이하여야 합니다."
+            );
+        }
+
+        validateLimit(limit, MAX_SOUNDTRACK_LIMIT);
+
+        return memoryRepository.findPlaceSoundtrack(
+                user.getId(),
+                placeName.strip(),
+                address == null ? "" : address.strip(),
+                PageRequest.of(0, limit)
+        );
+    }
+
     // 추억 삭제
     @Override
     @Transactional
@@ -422,10 +447,8 @@ public class MemoryServiceImpl implements MemoryService {
             String firebaseUid
     ) {
 
-        // 사용자 잠금 및 탈퇴 여부 확인
         lockActiveUser(firebaseUid);
 
-        // 추억 소유권 확인 및 잠금
         Memory memory = memoryRepository
                 .findByIdAndUserFirebaseUidForUpdate(
                         id,
@@ -437,11 +460,11 @@ public class MemoryServiceImpl implements MemoryService {
                         )
                 );
 
-        // 연결된 사진 목록 조회
-        List<MemoryPhoto> photos = memoryPhotoRepository
-                .findAllByMemoryIdOrderBySortOrderAsc(id);
+        List<MemoryPhoto> photos =
+                memoryPhotoRepository
+                        .findAllByMemoryIdOrderBySortOrderAsc(id);
 
-        // 모든 사진의 Storage 삭제 작업 등록
+        // Storage 삭제 작업 등록
         for (MemoryPhoto photo : photos) {
 
             storageDeletionService.enqueue(
@@ -449,14 +472,13 @@ public class MemoryServiceImpl implements MemoryService {
             );
         }
 
-        // 연결된 사진 Entity 먼저 삭제
+        // 연결된 사진 정보 삭제
         if (!photos.isEmpty()) {
 
             memoryPhotoRepository.deleteAll(photos);
             memoryPhotoRepository.flush();
         }
 
-        // 추억 Entity 삭제
         memoryRepository.delete(memory);
         memoryRepository.flush();
     }
@@ -466,13 +488,12 @@ public class MemoryServiceImpl implements MemoryService {
             MemorySearchRequest request
     ) {
 
-        // 음악 제공자와 음악 ID 동시 입력 검증
         if ((request.getProvider() == null)
                 != (request.getProviderSongId() == null)) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "음악 제공자와 음악 제공자 ID는 함께 입력해야 합니다."
+                    "음악 제공자와 음악 ID는 함께 입력해야 합니다."
             );
         }
 
@@ -481,31 +502,28 @@ public class MemoryServiceImpl implements MemoryService {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "음악 제공자 ID는 비어 있을 수 없습니다."
+                    "음악 ID는 공백일 수 없습니다."
             );
         }
 
-        // 장소명 필터 검증
         if (request.getPlaceName() != null
                 && request.getPlaceName().isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "장소명은 비어 있을 수 없습니다."
+                    "장소명은 공백일 수 없습니다."
             );
         }
 
-        // 주소 필터 검증
         if (request.getAddress() != null
                 && request.getAddress().isBlank()) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "주소는 비어 있을 수 없습니다."
+                    "주소는 공백일 수 없습니다."
             );
         }
 
-        // 방문 날짜 범위 검증
         if (request.getStartDate() != null
                 && request.getEndDate() != null
                 && request.getStartDate()
@@ -517,7 +535,6 @@ public class MemoryServiceImpl implements MemoryService {
             );
         }
 
-        // JPA offset 범위 초과 방지
         long offset =
                 (long) request.getPage() * request.getSize();
 
@@ -529,7 +546,6 @@ public class MemoryServiceImpl implements MemoryService {
             );
         }
 
-        // 날짜 변환 범위 검증
         if ((request.getStartDate() != null
                 && (request.getStartDate().getYear() < 1
                 || request.getStartDate().getYear() > 9999))
@@ -544,7 +560,7 @@ public class MemoryServiceImpl implements MemoryService {
         }
     }
 
-    // 지도 및 반경 검색 좌표 검증
+    // 위도 및 경도 검증
     private void validateCoordinates(
             double latitude,
             double longitude
@@ -571,7 +587,7 @@ public class MemoryServiceImpl implements MemoryService {
         }
     }
 
-    // 지도 및 반경 검색 조회 개수 검증
+    // 최대 조회 개수 검증
     private void validateLimit(
             int limit,
             int maxLimit
@@ -639,7 +655,7 @@ public class MemoryServiceImpl implements MemoryService {
             List<Predicate> predicates =
                     new ArrayList<>();
 
-            // 사용자 소유권 조건 (항상 적용)
+            // 사용자 소유권 조건
             predicates.add(
                     cb.equal(
                             root.get("user").get("id"),
@@ -648,7 +664,6 @@ public class MemoryServiceImpl implements MemoryService {
             );
 
             // 실제 데이터 조회 시 음악 정보 함께 조회
-            // COUNT 쿼리에서는 fetch join 제외
             if (query != null
                     && Memory.class.equals(
                             query.getResultType()
@@ -659,18 +674,17 @@ public class MemoryServiceImpl implements MemoryService {
 
             boolean hasKeyword =
                     request.getKeyword() != null
-                            && !request.getKeyword().isBlank();
+                    && !request.getKeyword().isBlank();
 
             boolean hasSongFilter =
                     request.getProvider() != null;
 
-            // 음악 관련 검색 조건에서 Join 공유
+            // 음악 및 키워드 검색
             if (hasKeyword || hasSongFilter) {
 
                 Join<Memory, Song> song =
                         root.join("song", JoinType.INNER);
 
-                // 특정 음악 필터
                 if (hasSongFilter) {
 
                     predicates.add(
@@ -688,7 +702,6 @@ public class MemoryServiceImpl implements MemoryService {
                     );
                 }
 
-                // 키워드 검색
                 if (hasKeyword) {
 
                     String keyword =
@@ -696,97 +709,85 @@ public class MemoryServiceImpl implements MemoryService {
                                     request.getKeyword()
                             );
 
-                    Predicate keywordPredicate = cb.or(
-
-                            cb.like(
-                                    cb.lower(song.get("title")),
-                                    keyword,
-                                    '\\'
-                            ),
-
-                            cb.like(
-                                    cb.lower(song.get("artist")),
-                                    keyword,
-                                    '\\'
-                            ),
-
-                            cb.like(
-                                    cb.lower(song.get("album")),
-                                    keyword,
-                                    '\\'
-                            ),
-
-                            cb.like(
-                                    cb.lower(root.get("placeName")),
-                                    keyword,
-                                    '\\'
-                            ),
-
-                            cb.like(
-                                    cb.lower(root.get("address")),
-                                    keyword,
-                                    '\\'
-                            ),
-
-                            cb.like(
-                                    cb.lower(root.get("memo")),
-                                    keyword,
-                                    '\\'
+                    predicates.add(
+                            cb.or(
+                                    cb.like(
+                                            cb.lower(song.get("title")),
+                                            keyword,
+                                            '\\'
+                                    ),
+                                    cb.like(
+                                            cb.lower(song.get("artist")),
+                                            keyword,
+                                            '\\'
+                                    ),
+                                    cb.like(
+                                            cb.lower(song.get("album")),
+                                            keyword,
+                                            '\\'
+                                    ),
+                                    cb.like(
+                                            cb.lower(root.get("placeName")),
+                                            keyword,
+                                            '\\'
+                                    ),
+                                    cb.like(
+                                            cb.lower(root.get("address")),
+                                            keyword,
+                                            '\\'
+                                    ),
+                                    cb.like(
+                                            cb.lower(root.get("memo")),
+                                            keyword,
+                                            '\\'
+                                    )
                             )
                     );
-
-                    predicates.add(keywordPredicate);
                 }
             }
 
-            // 장소명 정확히 일치
+            // 장소명 필터
             if (request.getPlaceName() != null) {
 
                 predicates.add(
                         cb.equal(
-                                cb.trim(
-                                        root.<String>get("placeName")
-                                ),
+                                cb.trim(root.<String>get("placeName")),
                                 request.getPlaceName().strip()
                         )
                 );
             }
 
-            // 주소 정확히 일치
+            // 주소 필터
             if (request.getAddress() != null) {
 
                 predicates.add(
                         cb.equal(
-                                cb.trim(
-                                        root.<String>get("address")
-                                ),
+                                cb.trim(root.<String>get("address")),
                                 request.getAddress().strip()
                         )
                 );
             }
 
-            // 방문 시작 날짜
+            // 방문 시작 날짜 필터
             if (request.getStartDate() != null) {
 
-                OffsetDateTime startDateTime =
+                OffsetDateTime startDate =
                         request.getStartDate()
                                 .atStartOfDay(SEARCH_ZONE)
                                 .toOffsetDateTime();
 
                 predicates.add(
                         cb.greaterThanOrEqualTo(
-                                root.<OffsetDateTime>get(
-                                        "visitedAt"
-                                ),
-                                startDateTime
+                                root.<OffsetDateTime>get("visitedAt"),
+                                startDate
                         )
                 );
             }
 
-            // 방문 종료 날짜
+            // 방문 종료 날짜 필터
             if (request.getEndDate() != null) {
 
-                OffsetDateTime endExclusive =
+                OffsetDateTime endDate =
                         request.getEndDate()
                                 .plusDays(1)
                                 .atStartOfDay(SEARCH_ZONE)
@@ -794,10 +795,8 @@ public class MemoryServiceImpl implements MemoryService {
 
                 predicates.add(
                         cb.lessThan(
-                                root.<OffsetDateTime>get(
-                                        "visitedAt"
-                                ),
-                                endExclusive
+                                root.<OffsetDateTime>get("visitedAt"),
+                                endDate
                         )
                 );
             }
@@ -816,31 +815,27 @@ public class MemoryServiceImpl implements MemoryService {
             // 사진 존재 여부 필터
             if (request.getHasPhoto() != null) {
 
-                Subquery<Integer> photoSubquery =
+                Subquery<Integer> subquery =
                         query.subquery(Integer.class);
 
                 Root<MemoryPhoto> photoRoot =
-                        photoSubquery.from(
-                                MemoryPhoto.class
-                        );
+                        subquery.from(MemoryPhoto.class);
 
-                photoSubquery
-                        .select(cb.literal(1))
-                        .where(
-                                cb.equal(
-                                        photoRoot.get("memory")
-                                                .get("id"),
-                                        root.get("id")
-                                )
-                        );
+                subquery.select(cb.literal(1));
 
-                Predicate photoExists =
-                        cb.exists(photoSubquery);
+                subquery.where(
+                        cb.equal(
+                                photoRoot.get("memory").get("id"),
+                                root.get("id")
+                        )
+                );
+
+                Predicate exists = cb.exists(subquery);
 
                 predicates.add(
                         request.getHasPhoto()
-                                ? photoExists
-                                : cb.not(photoExists)
+                                ? exists
+                                : cb.not(exists)
                 );
             }
 
@@ -850,7 +845,7 @@ public class MemoryServiceImpl implements MemoryService {
         };
     }
 
-    // LIKE 검색어 생성 및 특수문자 이스케이프
+    // LIKE 검색 특수문자 처리
     private String createLikePattern(String keyword) {
 
         String escapedKeyword = keyword
@@ -883,7 +878,7 @@ public class MemoryServiceImpl implements MemoryService {
                 .orElseThrow(UserNotFoundException::new);
     }
 
-    // 지도 및 반경 검색 결과 -> DTO 변환
+    // 지도 조회 결과 변환
     private MemoryMapResponse toMapResponse(
             MemoryMapResult result
     ) {

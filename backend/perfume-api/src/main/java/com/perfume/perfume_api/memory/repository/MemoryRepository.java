@@ -1,9 +1,11 @@
 package com.perfume.perfume_api.memory.repository;
 
+import com.perfume.perfume_api.memory.dto.PlaceSoundtrackResponse;
 import com.perfume.perfume_api.memory.entity.Memory;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -174,6 +176,42 @@ public interface MemoryRepository
             @Param("longitude") double longitude,
             @Param("radiusMeters") double radiusMeters,
             @Param("limit") int limit
+    );
+
+    // 장소별 사운드트랙 조회
+    @Query("""
+            SELECT new com.perfume.perfume_api.memory.dto.PlaceSoundtrackResponse(
+                s.provider,
+                s.providerSongId,
+                s.title,
+                s.artist,
+                s.albumImage,
+                COUNT(m.id)
+            )
+            FROM Memory m
+            JOIN m.song s
+            WHERE m.user.id = :userId
+            AND TRIM(m.placeName) = :placeName
+            AND (
+                :address = ''
+                OR TRIM(m.address) = :address
+            )
+            GROUP BY
+                s.id,
+                s.provider,
+                s.providerSongId,
+                s.title,
+                s.artist,
+                s.albumImage
+            ORDER BY
+                COUNT(m.id) DESC,
+                s.id ASC
+            """)
+    List<PlaceSoundtrackResponse> findPlaceSoundtrack(
+            @Param("userId") UUID userId,
+            @Param("placeName") String placeName,
+            @Param("address") String address,
+            Pageable pageable
     );
 
     // 캘린더 조회 결과
