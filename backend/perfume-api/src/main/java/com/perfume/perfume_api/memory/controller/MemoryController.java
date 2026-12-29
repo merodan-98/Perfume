@@ -9,6 +9,7 @@ import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
 import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
 import com.perfume.perfume_api.memory.dto.PlaceSoundtrackResponse;
+import com.perfume.perfume_api.memory.dto.LifeSoundtrackResponse;
 import com.perfume.perfume_api.memory.service.MemoryService;
 
 import jakarta.validation.Valid;
@@ -190,6 +191,23 @@ public class MemoryController {
                 placeName,
                 address,
                 limit,
+                firebaseUid
+        );
+    }
+
+    // Life Soundtrack 월간 및 연간 결산
+    @GetMapping("/life-soundtrack")
+    public LifeSoundtrackResponse getLifeSoundtrack(
+            @RequestParam int year,
+            @RequestParam(required = false) Integer month,
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.getLifeSoundtrack(
+                year,
+                month,
                 firebaseUid
         );
     }

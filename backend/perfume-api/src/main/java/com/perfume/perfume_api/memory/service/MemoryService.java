@@ -8,6 +8,7 @@ import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
 import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
 import com.perfume.perfume_api.memory.dto.PlaceSoundtrackResponse;
+import com.perfume.perfume_api.memory.dto.LifeSoundtrackResponse;
 
 import java.util.List;
 import java.util.UUID;
@@ -68,6 +69,12 @@ public interface MemoryService {
             String placeName,
             String address,
             int limit,
+            String firebaseUid
+    );
+
+    LifeSoundtrackResponse getLifeSoundtrack(
+            int year,
+            Integer month,
             String firebaseUid
     );
 

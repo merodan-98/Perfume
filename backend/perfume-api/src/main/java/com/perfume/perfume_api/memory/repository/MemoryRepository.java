@@ -40,6 +40,7 @@ public interface MemoryRepository
     );
 
     // 캘린더 날짜별 추억 개수 조회
+    // 월간 결산에서도 재사용
     @Query(value = """
             SELECT
                 TO_CHAR(
@@ -214,7 +215,159 @@ public interface MemoryRepository
             Pageable pageable
     );
 
-    // 캘린더 조회 결과
+    // Life Soundtrack 기본 통계
+    @Query(value = """
+            SELECT
+                COUNT(*) AS "totalMemories",
+
+                COUNT(DISTINCT m.song_id) AS "totalSongs",
+
+                COUNT(
+                    DISTINCT (
+                        TRIM(m.place_name),
+                        NULLIF(TRIM(m.address), '')
+                    )
+                ) FILTER (
+                    WHERE NULLIF(TRIM(m.place_name), '') IS NOT NULL
+                ) AS "totalPlaces"
+
+            FROM memories m
+
+            WHERE m.user_id = :userId
+            AND m.visited_at >= :startDate
+            AND m.visited_at < :endDate
+            """, nativeQuery = true)
+    SoundtrackTotals findSoundtrackTotals(
+            @Param("userId") UUID userId,
+            @Param("startDate") OffsetDateTime startDate,
+            @Param("endDate") OffsetDateTime endDate
+    );
+
+    // Life Soundtrack 음악 TOP 5
+    @Query(value = """
+            SELECT
+                CAST(s.provider AS TEXT) AS provider,
+                s.provider_song_id AS "providerSongId",
+                s.title AS title,
+                s.artist AS artist,
+                s.album_image AS "albumImage",
+                COUNT(*) AS "memoryCount"
+
+            FROM memories m
+
+            JOIN songs s
+                ON s.id = m.song_id
+
+            WHERE m.user_id = :userId
+            AND m.visited_at >= :startDate
+            AND m.visited_at < :endDate
+
+            GROUP BY
+                s.id,
+                s.provider,
+                s.provider_song_id,
+                s.title,
+                s.artist,
+                s.album_image
+
+            ORDER BY
+                COUNT(*) DESC,
+                s.id ASC
+
+            LIMIT 5
+            """, nativeQuery = true)
+    List<SoundtrackSong> findTopSoundtrackSongs(
+            @Param("userId") UUID userId,
+            @Param("startDate") OffsetDateTime startDate,
+            @Param("endDate") OffsetDateTime endDate
+    );
+
+    // Life Soundtrack 아티스트 TOP 5
+    @Query(value = """
+            SELECT
+                TRIM(s.artist) AS artist,
+                COUNT(*) AS "memoryCount"
+
+            FROM memories m
+
+            JOIN songs s
+                ON s.id = m.song_id
+
+            WHERE m.user_id = :userId
+            AND m.visited_at >= :startDate
+            AND m.visited_at < :endDate
+            AND NULLIF(TRIM(s.artist), '') IS NOT NULL
+
+            GROUP BY TRIM(s.artist)
+
+            ORDER BY
+                COUNT(*) DESC,
+                TRIM(s.artist) ASC
+
+            LIMIT 5
+            """, nativeQuery = true)
+    List<SoundtrackArtist> findTopSoundtrackArtists(
+            @Param("userId") UUID userId,
+            @Param("startDate") OffsetDateTime startDate,
+            @Param("endDate") OffsetDateTime endDate
+    );
+
+    // Life Soundtrack 장소 TOP 5
+    @Query(value = """
+            SELECT
+                TRIM(m.place_name) AS "placeName",
+                NULLIF(TRIM(m.address), '') AS address,
+                COUNT(*) AS "memoryCount"
+
+            FROM memories m
+
+            WHERE m.user_id = :userId
+            AND m.visited_at >= :startDate
+            AND m.visited_at < :endDate
+            AND NULLIF(TRIM(m.place_name), '') IS NOT NULL
+
+            GROUP BY
+                TRIM(m.place_name),
+                NULLIF(TRIM(m.address), '')
+
+            ORDER BY
+                COUNT(*) DESC,
+                TRIM(m.place_name) ASC,
+                NULLIF(TRIM(m.address), '') ASC
+
+            LIMIT 5
+            """, nativeQuery = true)
+    List<SoundtrackPlace> findTopSoundtrackPlaces(
+            @Param("userId") UUID userId,
+            @Param("startDate") OffsetDateTime startDate,
+            @Param("endDate") OffsetDateTime endDate
+    );
+
+    // 연간 결산의 월별 추억 개수 조회
+    @Query(value = """
+            SELECT
+                TO_CHAR(
+                    m.visited_at AT TIME ZONE 'Asia/Seoul',
+                    'YYYY-MM-01'
+                ) AS "date",
+                COUNT(*) AS "memoryCount"
+
+            FROM memories m
+
+            WHERE m.user_id = :userId
+            AND m.visited_at >= :startDate
+            AND m.visited_at < :endDate
+
+            GROUP BY 1
+            ORDER BY 1 ASC
+            """, nativeQuery = true)
+    List<CalendarDay> findCalendarMonths(
+            @Param("userId") UUID userId,
+            @Param("startDate") OffsetDateTime startDate,
+            @Param("endDate") OffsetDateTime endDate
+    );
+
+    // 캘린더 및 기간별 조회 결과
     interface CalendarDay {
 
         String getDate();
@@ -240,5 +393,49 @@ public interface MemoryRepository
         String getAlbumImage();
 
         Double getDistanceMeters();
+    }
+
+    // Life Soundtrack 기본 통계 조회 결과
+    interface SoundtrackTotals {
+
+        Long getTotalMemories();
+
+        Long getTotalSongs();
+
+        Long getTotalPlaces();
+    }
+
+    // Life Soundtrack 음악 조회 결과
+    interface SoundtrackSong {
+
+        String getProvider();
+
+        String getProviderSongId();
+
+        String getTitle();
+
+        String getArtist();
+
+        String getAlbumImage();
+
+        Long getMemoryCount();
+    }
+
+    // Life Soundtrack 아티스트 조회 결과
+    interface SoundtrackArtist {
+
+        String getArtist();
+
+        Long getMemoryCount();
+    }
+
+    // Life Soundtrack 장소 조회 결과
+    interface SoundtrackPlace {
+
+        String getPlaceName();
+
+        String getAddress();
+
+        Long getMemoryCount();
     }
 }

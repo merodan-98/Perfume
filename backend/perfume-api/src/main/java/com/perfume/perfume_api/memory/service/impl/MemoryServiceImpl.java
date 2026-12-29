@@ -1,5 +1,7 @@
 package com.perfume.perfume_api.memory.service.impl;
 
+import com.perfume.perfume_api.common.enums.MusicProvider;
+
 import com.perfume.perfume_api.exception.ResourceNotFoundException;
 import com.perfume.perfume_api.exception.UserNotFoundException;
 
@@ -11,6 +13,7 @@ import com.perfume.perfume_api.memory.dto.MemoryPageResponse;
 import com.perfume.perfume_api.memory.dto.MemoryCalendarResponse;
 import com.perfume.perfume_api.memory.dto.MemoryMapResponse;
 import com.perfume.perfume_api.memory.dto.PlaceSoundtrackResponse;
+import com.perfume.perfume_api.memory.dto.LifeSoundtrackResponse;
 
 import com.perfume.perfume_api.memory.entity.Memory;
 import com.perfume.perfume_api.memory.entity.MemoryPhoto;
@@ -42,6 +45,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -51,8 +55,10 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -186,7 +192,10 @@ public class MemoryServiceImpl implements MemoryService {
                 .orElseThrow(UserNotFoundException::new);
 
         Memory memory = memoryRepository
-                .findByIdAndUserFirebaseUid(id, firebaseUid)
+                .findByIdAndUserFirebaseUid(
+                        id,
+                        firebaseUid
+                )
                 .orElseThrow(() ->
                         new ResourceNotFoundException(
                                 "추억을 찾을 수 없습니다."
@@ -436,6 +445,186 @@ public class MemoryServiceImpl implements MemoryService {
                 placeName.strip(),
                 address == null ? "" : address.strip(),
                 PageRequest.of(0, limit)
+        );
+    }
+
+    // Life Soundtrack 월간 및 연간 결산
+    @Override
+    @Transactional(
+            readOnly = true,
+            isolation = Isolation.REPEATABLE_READ
+    )
+    public LifeSoundtrackResponse getLifeSoundtrack(
+            int year,
+            Integer month,
+            String firebaseUid
+    ) {
+
+        User user = userRepository
+                .findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        // 연도 및 월 검증
+        if (year < 1 || year > 9999) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "올바른 연도를 입력해 주세요."
+            );
+        }
+
+        if (month != null && (month < 1 || month > 12)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "월은 1월부터 12월 사이여야 합니다."
+            );
+        }
+
+        // month가 없으면 연간 결산
+        boolean yearly = month == null;
+
+        LocalDate start = LocalDate.of(
+                year,
+                yearly ? 1 : month,
+                1
+        );
+
+        LocalDate end = yearly
+                ? start.plusYears(1)
+                : start.plusMonths(1);
+
+        OffsetDateTime startDate = start
+                .atStartOfDay(SEARCH_ZONE)
+                .toOffsetDateTime();
+
+        OffsetDateTime endDate = end
+                .atStartOfDay(SEARCH_ZONE)
+                .toOffsetDateTime();
+
+        UUID userId = user.getId();
+
+        // 전체 추억, 음악, 장소 개수
+        MemoryRepository.SoundtrackTotals totals =
+                memoryRepository.findSoundtrackTotals(
+                        userId,
+                        startDate,
+                        endDate
+                );
+
+        // 음악 TOP 5
+        List<LifeSoundtrackResponse.SongSummary> topSongs =
+                memoryRepository
+                        .findTopSoundtrackSongs(
+                                userId,
+                                startDate,
+                                endDate
+                        )
+                        .stream()
+                        .map(song ->
+                                new LifeSoundtrackResponse.SongSummary(
+                                        MusicProvider.valueOf(
+                                                song.getProvider()
+                                        ),
+                                        song.getProviderSongId(),
+                                        song.getTitle(),
+                                        song.getArtist(),
+                                        song.getAlbumImage(),
+                                        song.getMemoryCount()
+                                )
+                        )
+                        .toList();
+
+        // 아티스트 TOP 5
+        List<LifeSoundtrackResponse.ArtistSummary> topArtists =
+                memoryRepository
+                        .findTopSoundtrackArtists(
+                                userId,
+                                startDate,
+                                endDate
+                        )
+                        .stream()
+                        .map(artist ->
+                                new LifeSoundtrackResponse.ArtistSummary(
+                                        artist.getArtist(),
+                                        artist.getMemoryCount()
+                                )
+                        )
+                        .toList();
+
+        // 장소 TOP 5
+        List<LifeSoundtrackResponse.PlaceSummary> topPlaces =
+                memoryRepository
+                        .findTopSoundtrackPlaces(
+                                userId,
+                                startDate,
+                                endDate
+                        )
+                        .stream()
+                        .map(place ->
+                                new LifeSoundtrackResponse.PlaceSummary(
+                                        place.getPlaceName(),
+                                        place.getAddress(),
+                                        place.getMemoryCount()
+                                )
+                        )
+                        .toList();
+
+        // 연간 결산은 월별, 월간 결산은 일별 집계
+        List<MemoryRepository.CalendarDay> periodResults =
+                yearly
+                        ? memoryRepository.findCalendarMonths(
+                                userId,
+                                startDate,
+                                endDate
+                        )
+                        : memoryRepository.findCalendarDays(
+                                userId,
+                                startDate,
+                                endDate
+                        );
+
+        Map<LocalDate, Long> periodCounts =
+                new HashMap<>();
+
+        for (MemoryRepository.CalendarDay result : periodResults) {
+
+            periodCounts.put(
+                    LocalDate.parse(result.getDate()),
+                    result.getMemoryCount()
+            );
+        }
+
+        // 기록이 없는 날짜 또는 월도 0으로 반환
+        List<LifeSoundtrackResponse.PeriodSummary> timeline =
+                new ArrayList<>();
+
+        for (
+                LocalDate current = start;
+                current.isBefore(end);
+                current = yearly
+                        ? current.plusMonths(1)
+                        : current.plusDays(1)
+        ) {
+
+            timeline.add(
+                    new LifeSoundtrackResponse.PeriodSummary(
+                            current,
+                            periodCounts.getOrDefault(current, 0L)
+                    )
+            );
+        }
+
+        return new LifeSoundtrackResponse(
+                year,
+                month,
+                totals.getTotalMemories(),
+                totals.getTotalSongs(),
+                totals.getTotalPlaces(),
+                topSongs,
+                topArtists,
+                topPlaces,
+                timeline
         );
     }
 
