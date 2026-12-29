@@ -367,6 +367,58 @@ public interface MemoryRepository
             @Param("endDate") OffsetDateTime endDate
     );
 
+    // Memory Recall - 과거 같은 날짜의 추억 조회
+    @Query(value = """
+            SELECT m.*
+
+            FROM memories m
+
+            WHERE m.user_id = :userId
+            AND m.visited_at < :startOfYear
+
+            AND EXTRACT(
+                MONTH FROM (
+                    m.visited_at AT TIME ZONE 'Asia/Seoul'
+                )
+            ) = :month
+
+            AND EXTRACT(
+                DAY FROM (
+                    m.visited_at AT TIME ZONE 'Asia/Seoul'
+                )
+            ) = :day
+
+            ORDER BY
+                m.visited_at DESC,
+                m.id DESC
+
+            LIMIT 20
+            """, nativeQuery = true)
+    List<Memory> findOnThisDayMemories(
+            @Param("userId") UUID userId,
+            @Param("month") int month,
+            @Param("day") int day,
+            @Param("startOfYear") OffsetDateTime startOfYear
+    );
+
+    // Memory Recall - 과거 추억 무작위 조회
+    @Query(value = """
+            SELECT m.*
+
+            FROM memories m
+
+            WHERE m.user_id = :userId
+            AND m.visited_at < :startOfToday
+
+            ORDER BY RANDOM()
+
+            LIMIT 1
+            """, nativeQuery = true)
+    List<Memory> findRandomMemory(
+            @Param("userId") UUID userId,
+            @Param("startOfToday") OffsetDateTime startOfToday
+    );
+
     // 캘린더 및 기간별 조회 결과
     interface CalendarDay {
 

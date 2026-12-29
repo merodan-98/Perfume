@@ -212,6 +212,21 @@ public class MemoryController {
         );
     }
 
+    // Memory Recall - 추억 다시 만나기
+    @GetMapping("/recall")
+    public List<MemoryResponse> getRecall(
+            @RequestParam String type,
+            Authentication authentication
+    ) {
+
+        String firebaseUid = authentication.getName();
+
+        return memoryService.getRecall(
+                type,
+                firebaseUid
+        );
+    }
+
     // 추억 삭제
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)

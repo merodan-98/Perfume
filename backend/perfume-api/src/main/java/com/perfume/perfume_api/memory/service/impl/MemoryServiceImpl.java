@@ -628,6 +628,68 @@ public class MemoryServiceImpl implements MemoryService {
         );
     }
 
+    // Memory Recall - 추억 다시 만나기
+    @Override
+    @Transactional(readOnly = true)
+    public List<MemoryResponse> getRecall(
+            String type,
+            String firebaseUid
+    ) {
+
+        User user = userRepository
+                .findByFirebaseUid(firebaseUid)
+                .orElseThrow(UserNotFoundException::new);
+
+        // 지원하는 추억 회상 방식 검증
+        if (!"onThisDay".equals(type)
+                && !"random".equals(type)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "지원하지 않는 추억 회상 방식입니다."
+            );
+        }
+
+        // 한국 시간 기준 오늘 날짜
+        LocalDate today = LocalDate.now(SEARCH_ZONE);
+
+        List<Memory> memories;
+
+        if ("onThisDay".equals(type)) {
+
+            // 올해 이전의 추억만 조회
+            OffsetDateTime startOfYear = today
+                    .withDayOfYear(1)
+                    .atStartOfDay(SEARCH_ZONE)
+                    .toOffsetDateTime();
+
+            memories = memoryRepository
+                    .findOnThisDayMemories(
+                            user.getId(),
+                            today.getMonthValue(),
+                            today.getDayOfMonth(),
+                            startOfYear
+                    );
+
+        } else {
+
+            // 오늘 이전의 추억 중 무작위 조회
+            OffsetDateTime startOfToday = today
+                    .atStartOfDay(SEARCH_ZONE)
+                    .toOffsetDateTime();
+
+            memories = memoryRepository
+                    .findRandomMemory(
+                            user.getId(),
+                            startOfToday
+                    );
+        }
+
+        return memories.stream()
+                .map(MemoryResponse::from)
+                .toList();
+    }
+
     // 추억 삭제
     @Override
     @Transactional

@@ -78,6 +78,11 @@ public interface MemoryService {
             String firebaseUid
     );
 
+    List<MemoryResponse> getRecall(
+            String type,
+            String firebaseUid
+    );
+
     void deleteMemory(
             UUID id,
             String firebaseUid
