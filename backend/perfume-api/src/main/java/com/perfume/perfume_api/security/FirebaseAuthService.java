@@ -24,9 +24,4 @@ public class FirebaseAuthService {
             );
         }
     }
-
-    public String getUid(String idToken) {
-
-        return verifyToken(idToken).getUid();
-    }
 }

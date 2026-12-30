@@ -14,14 +14,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 @Repository
-public interface UserRepository extends JpaRepository<User, UUID> {
+public interface UserRepository
+        extends JpaRepository<User, UUID> {
 
+    // Firebase UID 기준 사용자 조회
     Optional<User> findByFirebaseUid(String firebaseUid);
 
-    Optional<User> findByEmail(String email);
-
-    boolean existsByFirebaseUid(String firebaseUid);
-
+    // 이메일 중복 여부 확인
     boolean existsByEmail(String email);
 
     // Firebase UID 기준 사용자 잠금
