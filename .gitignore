@@ -1,4 +1,9 @@
-
 # Firebase credentials
 secrets/
+firebase-service-account.json
 *-firebase-adminsdk-*.json
+
+# Local environment files
+.env
+.env.*
+!.env.example

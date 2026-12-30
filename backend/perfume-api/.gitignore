@@ -31,18 +31,3 @@ build/
 
 ### VS Code ###
 .vscode/
-
-# Firebase service account
-secrets/
-firebase-service-account.json
-*-firebase-adminsdk-*.json
-
-# Firebase credentials
-secrets/
-firebase-service-account.json
-*-firebase-adminsdk-*.json
-
-backend/perfume-api/src/main/resources/application.properties
-
-# Ignore local config
-src/main/resources/application.properties
